@@ -5,6 +5,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] - Unreleased
 
+- feat: **a catalog node and an orchestrator node now come up together on a laptop**, so the features that
+  only exist between nodes — placement deciding which host gets a VM, a host pulling a machine pack from a
+  peer — can be exercised without a deployment and without somebody's object storage.
+  `developer/docker-compose.dev.yml` brings up `devops-catalog` on `127.0.0.1:5080`, `devops-orchestrator` on
+  `127.0.0.1:5081` and one Postgres on `5436` holding two databases, so the two nodes' `AutoMigrate` runs can
+  never meet in the same schema; the macOS host is not containerised, because Parallels Desktop is the product
+  under test there, and joins through the orchestrator like any other host. Each node reads exactly one file
+  from `developer/config`, and the compose file deliberately carries no `environment:` block for them: an
+  environment variable outranks the config file, so a key set in both would silently stop being editable where
+  a developer looks for it. Everything mutable lives in `developer/data`, tracked as a folder and ignored as
+  files, with the host's own state kept outside the repository under `$HOME/.prl-devops-dev` so a reset can
+  never delete a developer's VMs. `make dev-local-up` builds and starts it, `make dev-local-verify` proves it,
+  `make dev-host-build/run/register` bring the mac into it. Documented in
+  `docs/docs/devops/getting-started/local-testing-stack.md`.
+- feat: **a node can now serve catalog machines over HTTP from its own directory**, so a
+  host pulls from a peer the way it pulls from any object store — and so that path can be
+  tested without somebody's cloud account. `GET`, `HEAD` and `PUT` on
+  `/v1/catalog/local/{catalogId}/{version}/{architecture}/pack` and `/metadata`, backed by
+  the one directory `CATALOG_LOCAL_PATH` names and nothing else: the path a manifest row
+  carries is never consulted, a machine the catalog has no row for is not served, a
+  request from a key bound to no account is refused, and a machine that is tainted or
+  revoked stays out of service on the read path as well as the write one. Downloads
+  publish the checksum the catalog holds and a pull that does not match it is discarded;
+  uploads are bounded by `CATALOG_LOCAL_MAX_UPLOAD_MB` and land atomically. The matching
+  client is a second `local-storage` provider: `host=<key>:<secret>@<node>:<port>` talks
+  to these endpoints, `catalog_path=<folder>` reads the disk, and neither ever does the
+  other's job. Everything is behind `CATALOG_LOCAL_HTTP_ENABLED`, which defaults to off —
+  and off means the routes are not registered at all, not that they answer "no". Documented
+  in `docs/docs/devops/catalog/local-catalog.md`.
+- feat: **the catalog's storage contracts are now testable without infrastructure**. A
+  conformance contract (`catalog/tester`) drives any provider through the promises a host
+  depends on — existence, size, published checksum, a pull that arrives byte-for-byte with
+  no partial file left behind, and a hostile path in the manifest row that must not decide
+  what gets served — and a catalog harness (`catalog/catalogtest`) stands up a node with a
+  catalog directory, an API key and an HTTP server inside a test. `prl-devops-service
+  test-providers catalog-providers` now exercises the local transports first and always:
+  the ones that need no credentials configured and therefore go unnoticed when they break.
+  The remote legs are unchanged and still run only when a `*_TEST_CONNECTION` is set.
 - feat: **placement is now visible and configurable where the rest of the node is
   configured**. `GET /v1/config/hardware` on an orchestrator reports
   `orchestrator_node_id` — the name this replica stamps on its reservations and on

@@ -251,6 +251,37 @@ func Catalog() []models.SettingDefinition {
 			Description:  "Factor applied to the capacity the host gate compares against. 1.0 means no oversubscription; above 1.0 re-allows it deliberately. Must be a positive number.",
 			AppliesTo:    models.SettingAppliesToHost,
 		},
+
+		// ── local catalog served over HTTP ──────────────────────────────────
+		//
+		// Cataloging machines in one directory on the catalog node and letting
+		// hosts pull (or push) those bytes over HTTP. Routes are registered once
+		// at boot, so all three are flagged RequiresRestart: changing them on a
+		// live node cannot add or remove endpoints.
+		{
+			Key:             constants.CatalogLocalHTTPEnabledEnvVar,
+			Type:            models.SettingValueTypeBool,
+			DefaultValue:    boolStr(constants.DefaultCatalogLocalHTTPEnabled),
+			Description:     "Expose the catalog pack and metadata endpoints for machines stored in CATALOG_LOCAL_PATH, so a host can pull from this node the way it pulls from any other catalog. Off by default: the routes are not registered at all until this is on. Also requires CATALOG_LOCAL_PATH to be a usable absolute directory.",
+			AppliesTo:       models.SettingAppliesToOrchestrator,
+			RequiresRestart: true,
+		},
+		{
+			Key:             constants.CatalogLocalPathEnvVar,
+			Type:            models.SettingValueTypeString,
+			DefaultValue:    "",
+			Description:     "The single directory the catalog stores machine packs in and the only one the HTTP endpoints will serve from. No default: a relative path, an empty value or the filesystem root leaves the endpoints unregistered. Must match the catalog_path used when the images were pushed, or every download answers 404.",
+			AppliesTo:       models.SettingAppliesToOrchestrator,
+			RequiresRestart: true,
+		},
+		{
+			Key:             constants.CatalogLocalMaxUploadMBEnvVar,
+			Type:            models.SettingValueTypeInt,
+			DefaultValue:    itoa(constants.DefaultCatalogLocalMaxUploadMB),
+			Description:     "Largest pack, in megabytes, one upload to the catalog may carry. The HTTP stack has no body limit of its own, so this is the only bound on a single request; 0 refuses uploads entirely while leaving downloads working.",
+			AppliesTo:       models.SettingAppliesToOrchestrator,
+			RequiresRestart: true,
+		},
 	}
 }
 

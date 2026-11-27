@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
+	"github.com/Parallels/prl-devops-service/catalog/common"
 	"github.com/Parallels/prl-devops-service/catalog/interfaces"
 	"github.com/Parallels/prl-devops-service/catalog/models"
 	"github.com/Parallels/prl-devops-service/constants"
@@ -92,6 +93,17 @@ func (s *CatalogManifestService) Push(r *models.PushCatalogManifestRequest) *mod
 			rs.SetJobId(r.JobId)
 		}
 
+		// Same reason as on the pull side, and more urgent here: the row this push is
+		// about to create is what the provider will be asked to match, and manifest.Path
+		// is operator-editable text. A provider that talks to another machine addresses
+		// the artifact by the machine's identity, not by a path the caller supplied.
+		//
+		// It happens before the remote existence check below, which is the first
+		// request this push makes: a provider asked about an artifact it has not been
+		// told the identity of must refuse rather than guess, and guessing here would
+		// have it fetching someone else's sidecar.
+		common.SetCatalogIdentity(rs, r.CatalogId, r.Version, r.Architecture)
+
 		// Register the job workflow now that we found the proper provider
 		s.ns.RegisterJobWorkflow(r.JobId, []tracker.JobStep{
 			{Name: constants.ActionPushValidateStage, Weight: 5, Parallel: false, HasPercentage: false, DisplayName: "Validating Request"},
@@ -105,6 +117,24 @@ func (s *CatalogManifestService) Push(r *models.PushCatalogManifestRequest) *mod
 
 		manifest.CleanupRequest.RemoteStorageService = rs
 		apiClient := apiclient.NewHttpClient(s.ctx)
+
+		// The register step is called from two places below and has to report itself
+		// the same way from both, so the step lives in one closure.
+		register := func() error {
+			s.ns.StartStepf(r.JobId, constants.ActionPushRegisterStage, "Registering manifest %v", r.CatalogId)
+
+			if err := s.registerManifest(r, manifest, apiClient); err != nil {
+				s.ns.FailStepf(r.JobId, constants.ActionPushRegisterStage, "Error registering manifest %v: %v", r.CatalogId, err)
+
+				return err
+			}
+
+			s.ns.CompleteStepf(r.JobId, constants.ActionPushRegisterStage, "Registration complete for %v", r.CatalogId)
+
+			return nil
+		}
+
+		registeredEarly := false
 
 		// Validate stage
 		s.ns.StartStepf(r.JobId, constants.ActionPushValidateStage, "Validating push request for %v", r.CatalogId)
@@ -184,6 +214,22 @@ func (s *CatalogManifestService) Push(r *models.PushCatalogManifestRequest) *mod
 		}
 		s.ns.CompleteStepf(r.JobId, constants.ActionPushCheckRemoteStage, "Remote check complete for %v", r.CatalogId)
 
+		// A provider that will not accept bytes for a machine it has no row for has to
+		// be given the row first, or the push dies on its first write. The alternative
+		// order is the worse of the two: bytes the catalog cannot list, pull or delete
+		// are invisible weight on the storage node. The price of this order is a row
+		// that points at nothing when the upload then fails, which noteOrphan says out
+		// loud rather than rolling back on its own — the row may live on another node,
+		// and deleting it from here would be an act nobody asked for.
+		if common.RequiresManifestFirst(rs) && catalogManifest == nil {
+			if err := register(); err != nil {
+				manifest.AddError(err)
+				break
+			}
+
+			registeredEarly = true
+		}
+
 		if catalogManifest != nil {
 			if err := s.pushUpdateExistingManifest(r, manifest, catalogManifest, rs); err != nil {
 				break
@@ -194,15 +240,16 @@ func (s *CatalogManifestService) Push(r *models.PushCatalogManifestRequest) *mod
 			}
 		}
 
+		if registeredEarly && manifest.HasErrors() {
+			s.noteOrphan(manifest)
+		}
+
 		// Register stage - add the manifest to the database or update it
-		if !manifest.HasErrors() {
-			s.ns.StartStepf(r.JobId, constants.ActionPushRegisterStage, "Registering manifest %v", r.CatalogId)
-			if err := s.registerManifest(r, manifest, apiClient); err != nil {
-				s.ns.FailStepf(r.JobId, constants.ActionPushRegisterStage, "Error registering manifest %v: %v", r.CatalogId, err)
+		if !manifest.HasErrors() && !registeredEarly {
+			if err := register(); err != nil {
 				manifest.AddError(err)
 				break
 			}
-			s.ns.CompleteStepf(r.JobId, constants.ActionPushRegisterStage, "Registration complete for %v", r.CatalogId)
 		}
 		break
 	}
@@ -409,6 +456,18 @@ func (s *CatalogManifestService) pushCreateNewManifest(r *models.PushCatalogMani
 	return nil
 }
 
+// noteOrphan says out loud what an upload that failed after registration left behind:
+// a row that lists a machine whose bytes never arrived.
+//
+// It is a warning and not a rollback because the row may be the catalog manager's, on
+// another node, and deleting it from here would be a second act nobody asked for — and
+// because the row is the one thing that makes the half-written bytes findable and
+// deletable by the delete operation. An unregistered folder is the real orphan.
+func (s *CatalogManifestService) noteOrphan(manifest *models.VirtualMachineCatalogManifest) {
+	s.ns.NotifyWarningf("Manifest %v %s/%s was registered before its upload, and the upload failed: the row points at bytes that never arrived. Remove it with the catalog delete operation before pushing again.",
+		manifest.CatalogId, manifest.Version, manifest.Architecture)
+}
+
 func (s *CatalogManifestService) registerManifest(r *models.PushCatalogManifestRequest, manifest *models.VirtualMachineCatalogManifest, apiClient *apiclient.HttpClientService) error {
 	if manifest.Provider.IsRemote() {
 		s.ns.NotifyInfof("Manifest pushed successfully, adding it to the remote database")
@@ -418,7 +477,10 @@ func (s *CatalogManifestService) registerManifest(r *models.PushCatalogManifestR
 		var response api_models.CatalogManifest
 		postUrl := fmt.Sprintf("%s%s", manifest.Provider.GetUrl(), path)
 		if _, err := apiClient.Post(postUrl, manifest, &response); err != nil {
-			s.ns.NotifyErrorf("Error posting catalog manifest %v: %v", manifest.Provider.String(), err)
+			// SafeString, not String: the notification lands in logs and in the
+			// event stream, and a connection string carries the storage
+			// credentials (catalog/AGENTS.md).
+			s.ns.NotifyErrorf("Error posting catalog manifest %v: %v", manifest.Provider.SafeString(), err)
 			return err
 		}
 

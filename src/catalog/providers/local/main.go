@@ -1,12 +1,22 @@
 package local
 
+// Local provider: catalog packs that live in a directory on the machine doing the
+// work. It is the same-node transport — the catalog node reading its own disk, and
+// a host reading its cache — and it is what `provider=local-storage;catalog_path=…`
+// selects. Serving those same bytes to *other* machines is a different provider
+// (providers/localhttp), because bytes on this disk are not reachable from there.
+//
+// Every path this provider touches goes through common's containment helpers. The
+// version this replaces asked strings.HasPrefix, in ten places, about paths built
+// from a manifest row it had no reason to trust.
+
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
 	"github.com/Parallels/prl-devops-service/catalog/common"
@@ -18,14 +28,35 @@ import (
 	"github.com/cjlapao/common-go/helper"
 )
 
-const providerName = "local-storage"
+const providerName = constants.LocalStorageProviderType
+
+const (
+	// Folders 0750 and files 0640, not os.ModePerm. A pack is a machine image: the
+	// operator's catalogue is not world-readable, and a catalogue directory that
+	// anyone on the box can write to is a directory anyone on the box can swap the
+	// contents of.
+	directoryMode os.FileMode = 0750
+	fileMode      os.FileMode = 0640
+
+	// maxMemoryFetch bounds PullFileToMemory. Metadata is a small JSON sidecar; a
+	// pack asked for this way is a mistake worth refusing rather than a request to
+	// read a multi-gigabyte image into RAM.
+	maxMemoryFetch = 0.5 * 1024 * 1024
+)
 
 type LocalProviderConfig struct {
 	Path string
 }
 
+// LocalProvider is one instance per job. JobId and currentAction are per-operation
+// state on a value that lives in the service's provider list, so they are guarded
+// and, more importantly, a single instance is not shared across concurrent jobs —
+// two pulls writing progress under each other's job id is worse than a mutex
+// hiding the race.
 type LocalProvider struct {
-	Config        LocalProviderConfig
+	Config LocalProviderConfig
+
+	stateMutex    sync.RWMutex
 	JobId         string
 	currentAction string
 }
@@ -60,125 +91,185 @@ func (s *LocalProvider) GetProviderRootPath(ctx basecontext.ApiContext) string {
 }
 
 func (s *LocalProvider) SetJobId(jobId string) {
+	s.stateMutex.Lock()
+	defer s.stateMutex.Unlock()
 	s.JobId = jobId
 }
 
 func (s *LocalProvider) SetCurrentAction(action string) {
+	s.stateMutex.Lock()
+	defer s.stateMutex.Unlock()
 	s.currentAction = action
 }
 
+func (s *LocalProvider) jobId() string {
+	s.stateMutex.RLock()
+	defer s.stateMutex.RUnlock()
+
+	return s.JobId
+}
+
+func (s *LocalProvider) currentActionName() string {
+	s.stateMutex.RLock()
+	defer s.stateMutex.RUnlock()
+
+	return s.currentAction
+}
+
+// Check decides whether this provider serves the connection and, if so, adopts the
+// root it names.
+//
+// catalog_path is mandatory and an answer is not invented for it. The previous
+// behaviour — default to $(cwd)/catalog, created 0777 — meant a node whose
+// connection string lost a field silently started serving a directory nobody chose,
+// in whatever directory the process happened to start in, and created it with
+// permissions that let anyone on the machine write into it.
+//
+// Parsing happens into locals and the config is only written when the answer is
+// true: these instances are registered once and asked about many connections, and
+// a root remembered from a connection this provider rejected would be served to the
+// next one.
 func (s *LocalProvider) Check(ctx basecontext.ApiContext, connection string) (bool, error) {
-	parts := strings.Split(connection, ";")
 	provider := ""
-	for _, part := range parts {
+	catalogPath := ""
+
+	for _, part := range strings.Split(connection, ";") {
 		part = strings.TrimSpace(part)
 		lowered := strings.ToLower(part)
-		if strings.Contains(lowered, common.PROVIDER_VAR_NAME+"=") {
-			provider = strings.ReplaceAll(lowered, common.PROVIDER_VAR_NAME+"=", "")
-		}
-		if strings.Contains(lowered, "catalog_path=") {
-			s.Config.Path = strings.ReplaceAll(part, "catalog_path=", "")
+
+		switch {
+		case strings.HasPrefix(lowered, common.PROVIDER_VAR_NAME+"="):
+			provider = strings.TrimSpace(part[len(common.PROVIDER_VAR_NAME)+1:])
+		case strings.HasPrefix(lowered, "catalog_path="):
+			catalogPath = strings.TrimSpace(part[len("catalog_path="):])
 		}
 	}
+
 	if provider == "" || !strings.EqualFold(provider, providerName) {
-		ctx.LogDebugf("Provider %s is not %s, skipping", providerName, provider)
 		return false, nil
 	}
 
-	if s.Config.Path == "" {
-		dir, err := os.Getwd()
-		if err != nil {
-			ctx.LogErrorf("Error getting current directory: %v", err)
-			return false, err
-		}
+	if catalogPath == "" {
+		ctx.LogWarnf("%s connection carries no catalog_path; refusing to guess a directory", providerName)
 
-		fullPath := filepath.Join(dir, "catalog")
-		if err := os.MkdirAll(fullPath, os.ModePerm); err != nil {
-			ctx.LogErrorf("Error creating catalog directory: %v", err)
-			return false, err
-		}
-
-		s.Config.Path = fullPath
+		return false, nil
 	}
+
+	if !filepath.IsAbs(catalogPath) {
+		ctx.LogWarnf("%s catalog_path %q is not absolute; refusing a directory relative to the working copy", providerName, catalogPath)
+
+		return false, nil
+	}
+
+	s.Config.Path = filepath.Clean(catalogPath)
 
 	return true, nil
 }
 
-func (s *LocalProvider) PushFile(ctx basecontext.ApiContext, localRoot, path, filename string) error {
-	srcPath := filepath.Join(localRoot, filename)
-	destPath := filepath.Join(path, filename)
-	if !strings.HasPrefix(destPath, s.Config.Path) {
-		destPath = filepath.Join(s.Config.Path, destPath)
+// resolve is the single place this provider turns (path, name) into a file it is
+// willing to touch. See common.ResolveWithinRoot for what it guarantees.
+func (s *LocalProvider) resolve(path, name string) (string, error) {
+	if s.Config.Path == "" {
+		return "", common.ErrNoRoot
 	}
 
-	srcFile, err := os.Open(filepath.Clean(srcPath))
+	target, err := common.ResolveWithinRoot(s.Config.Path, path, name)
+	if err != nil {
+		return "", fmt.Errorf("%w: %q", err, filepath.Join(path, name))
+	}
+
+	return target, nil
+}
+
+func (s *LocalProvider) PushFile(ctx basecontext.ApiContext, localRoot, path, filename string) error {
+	// The source is wherever the job put it — a staging directory outside the
+	// catalogue. Only the destination has to be inside the root.
+	srcPath := filepath.Clean(filepath.Join(localRoot, filename))
+
+	destPath, err := s.resolve(path, filename)
+	if err != nil {
+		return err
+	}
+
+	srcFile, err := os.Open(srcPath)
 	if err != nil {
 		return err
 	}
 	defer srcFile.Close()
 
-	destFile, err := os.Create(filepath.Clean(destPath))
+	srcInfo, err := srcFile.Stat()
+	if err != nil {
+		return err
+	}
+
+	destFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fileMode)
 	if err != nil {
 		return err
 	}
 	defer destFile.Close()
 
-	fileInfo, err := srcFile.Stat()
-	if err != nil {
-		_, err = io.Copy(destFile, srcFile)
-		return err
-	}
-
-	action := s.currentAction
+	action := s.currentActionName()
 	if action == "" {
 		action = constants.ActionUploadingPackFile
 	}
-	pr := writers.NewProgressFileReader(srcFile, fileInfo.Size(), action)
-	pr.SetJobId(s.JobId)
-	pr.SetCorrelationId(s.JobId)
+
+	pr := writers.NewProgressFileReader(srcFile, srcInfo.Size(), action)
+	pr.SetJobId(s.jobId())
+	pr.SetCorrelationId(s.jobId())
 	pr.SetPrefix("Uploading")
+
 	_, err = io.Copy(destFile, pr)
+
 	return err
 }
 
 func (s *LocalProvider) PullFile(ctx basecontext.ApiContext, path, filename, destination string) error {
-	srcPath := filepath.Join(path, filename)
-	destPath := filepath.Join(destination, filename)
-	if !strings.HasPrefix(srcPath, s.Config.Path) {
-		srcPath = filepath.Join(s.Config.Path, srcPath)
+	srcPath, err := s.resolve(path, filename)
+	if err != nil {
+		return err
 	}
 
-	srcFile, err := os.Open(filepath.Clean(srcPath))
+	// The destination is the caller's cache directory, deliberately not inside the
+	// catalogue root. The name is still validated: it comes from a manifest row.
+	if !common.IsSafeBasename(filename) {
+		return fmt.Errorf("%w: %q", common.ErrUnsafeName, filename)
+	}
+
+	destPath := filepath.Clean(filepath.Join(destination, filename))
+
+	srcFile, err := os.Open(srcPath)
 	if err != nil {
 		return err
 	}
 	defer srcFile.Close()
 
-	destFile, err := os.Create(filepath.Clean(destPath))
+	destFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fileMode)
 	if err != nil {
 		return err
 	}
 	defer destFile.Close()
 
 	_, err = io.Copy(destFile, srcFile)
+
 	return err
 }
 
 func (s *LocalProvider) PullFileAndDecompress(ctx basecontext.ApiContext, path, filename, destination string) error {
-	srcPath := filepath.Join(path, filename)
-	if !strings.HasPrefix(srcPath, s.Config.Path) {
-		srcPath = filepath.Join(s.Config.Path, srcPath)
+	srcPath, err := s.resolve(path, filename)
+	if err != nil {
+		return err
 	}
 
 	tempFile, err := os.CreateTemp("", "local-pull-decompress-*.tmp")
 	if err != nil {
 		return fmt.Errorf("failed to create temporary file: %w", err)
 	}
+
 	tempPath := tempFile.Name()
 	tempFile.Close()
 	defer os.Remove(tempPath)
 
-	srcFile, err := os.Open(filepath.Clean(srcPath))
+	srcFile, err := os.Open(srcPath)
 	if err != nil {
 		return err
 	}
@@ -193,9 +284,10 @@ func (s *LocalProvider) PullFileAndDecompress(ctx basecontext.ApiContext, path, 
 	if _, err = io.Copy(tmpFile, srcFile); err != nil {
 		return fmt.Errorf("failed to copy to temporary file: %w", err)
 	}
+
 	tmpFile.Close()
 
-	if err := compressor.DecompressFileWithStepChannel(ctx, tempPath, destination, nil, s.JobId, constants.ActionDecompressor); err != nil {
+	if err := compressor.DecompressFileWithStepChannel(ctx, tempPath, destination, nil, s.jobId(), constants.ActionDecompressor); err != nil {
 		return fmt.Errorf("decompression failed: %w", err)
 	}
 
@@ -204,14 +296,13 @@ func (s *LocalProvider) PullFileAndDecompress(ctx basecontext.ApiContext, path, 
 
 func (s *LocalProvider) PullFileToMemory(ctx basecontext.ApiContext, path string, filename string) ([]byte, error) {
 	ctx.LogInfof("Pulling file %s", filename)
-	maxFileSize := 0.5 * 1024 * 1024 // 0.5MB
 
-	srcPath := filepath.Join(path, filename)
-	if !strings.HasPrefix(srcPath, s.Config.Path) {
-		srcPath = filepath.Join(s.Config.Path, srcPath)
+	srcPath, err := s.resolve(path, filename)
+	if err != nil {
+		return nil, err
 	}
 
-	srcFile, err := os.Open(filepath.Clean(srcPath))
+	srcFile, err := os.Open(srcPath)
 	if err != nil {
 		return nil, err
 	}
@@ -222,8 +313,9 @@ func (s *LocalProvider) PullFileToMemory(ctx basecontext.ApiContext, path string
 		return nil, err
 	}
 
-	if fileInfo.Size() > int64(maxFileSize) {
-		return nil, errors.New("file is too large to be read into memory")
+	if fileInfo.Size() > int64(maxMemoryFetch) {
+		return nil, fmt.Errorf("%s is %d bytes, past the %d byte limit for reading into memory",
+			filename, fileInfo.Size(), int64(maxMemoryFetch))
 	}
 
 	fileContent := make([]byte, fileInfo.Size())
@@ -235,78 +327,109 @@ func (s *LocalProvider) PullFileToMemory(ctx basecontext.ApiContext, path string
 }
 
 func (s *LocalProvider) DeleteFile(ctx basecontext.ApiContext, path string, fileName string) error {
-	filePath := filepath.Join(path, fileName)
-	if !strings.HasPrefix(filePath, s.Config.Path) {
-		filePath = filepath.Join(s.Config.Path, filePath)
+	filePath, err := s.resolve(path, fileName)
+	if err != nil {
+		return err
 	}
 
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		return nil
 	}
+
 	return os.Remove(filePath)
 }
 
 func (s *LocalProvider) FileChecksum(ctx basecontext.ApiContext, path string, fileName string) (string, error) {
-	fullPath := filepath.Join(path, fileName)
-	if !strings.HasPrefix(fullPath, s.Config.Path) {
-		fullPath = filepath.Join(s.Config.Path, fullPath)
+	fullPath, err := s.resolve(path, fileName)
+	if err != nil {
+		return "", err
 	}
+
 	return helpers.GetFileMD5Checksum(fullPath)
 }
 
 func (s *LocalProvider) FileExists(ctx basecontext.ApiContext, path string, fileName string) (bool, error) {
-	fullPath := filepath.Join(path, fileName)
-	if !strings.HasPrefix(fullPath, s.Config.Path) {
-		fullPath = filepath.Join(s.Config.Path, fullPath)
+	fullPath, err := s.resolve(path, fileName)
+	if err != nil {
+		return false, err
 	}
-	exists := helper.FileExists(fullPath)
-	return exists, nil
+
+	return helper.FileExists(fullPath), nil
 }
 
 func (s *LocalProvider) CreateFolder(ctx basecontext.ApiContext, path string, folderName string) error {
-	folderPath := filepath.Join(path, folderName)
-	if !strings.HasPrefix(folderPath, s.Config.Path) {
-		folderPath = filepath.Join(s.Config.Path, folderPath)
+	if !common.IsSafeBasename(folderName) {
+		return fmt.Errorf("%w: %q", common.ErrUnsafeName, folderName)
 	}
+
+	folderPath, err := s.resolve(path, folderName)
+	if err != nil {
+		return err
+	}
+
+	if err := common.RejectIfRoot(s.Config.Path, folderPath); err != nil {
+		return err
+	}
+
 	if _, err := os.Stat(folderPath); os.IsNotExist(err) {
-		if err := os.MkdirAll(folderPath, os.ModePerm); err != nil {
-			return err
-		}
+		return os.MkdirAll(folderPath, directoryMode)
+	} else if err != nil {
+		return err
 	}
+
 	return nil
 }
 
 func (s *LocalProvider) DeleteFolder(ctx basecontext.ApiContext, path string, folderName string) error {
-	folderPath := filepath.Join(path, folderName)
-	if !strings.HasPrefix(folderPath, s.Config.Path) {
-		folderPath = filepath.Join(s.Config.Path, folderPath)
+	if !common.IsSafeBasename(folderName) {
+		return fmt.Errorf("%w: %q", common.ErrUnsafeName, folderName)
+	}
+
+	folderPath, err := s.resolve(path, folderName)
+	if err != nil {
+		return err
+	}
+
+	// The root is the whole catalogue: a caller that reached this call with the
+	// root as its argument meant one folder, and removing everything is not a
+	// reasonable reading of that.
+	if err := common.RejectIfRoot(s.Config.Path, folderPath); err != nil {
+		return err
 	}
 
 	if _, err := os.Stat(folderPath); os.IsNotExist(err) {
 		return nil
 	}
+
 	return os.RemoveAll(folderPath)
 }
 
 func (s *LocalProvider) FolderExists(ctx basecontext.ApiContext, path string, folderName string) (bool, error) {
-	fullPath := filepath.Join(path, folderName)
-	if !strings.HasPrefix(fullPath, s.Config.Path) {
-		fullPath = filepath.Join(s.Config.Path, fullPath)
+	if !common.IsSafeBasename(folderName) {
+		return false, fmt.Errorf("%w: %q", common.ErrUnsafeName, folderName)
 	}
+
+	fullPath, err := s.resolve(path, folderName)
+	if err != nil {
+		return false, err
+	}
+
 	info, err := os.Stat(fullPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return false, nil
 		}
+
 		return false, err
 	}
+
 	return info.IsDir(), nil
 }
 
 func (s *LocalProvider) FileSize(ctx basecontext.ApiContext, path string, fileName string) (int64, error) {
-	fullPath := filepath.Join(path, fileName)
-	if !strings.HasPrefix(fullPath, s.Config.Path) {
-		fullPath = filepath.Join(s.Config.Path, fullPath)
+	fullPath, err := s.resolve(path, fileName)
+	if err != nil {
+		return 0, err
 	}
 
 	fileInfo, err := os.Stat(fullPath)

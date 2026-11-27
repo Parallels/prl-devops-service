@@ -16,6 +16,8 @@
       link: /docs/devops/getting-started/docker/
     - name: Kubernetes
       link: /docs/devops/getting-started/kubernetes/
+    - name: Local Testing Stack
+      link: /docs/devops/getting-started/local-testing-stack/
 - label: Security
   items:
     - name: Hardening Security
@@ -38,6 +40,8 @@
       link: /docs/devops/catalog/concepts/
     - name: PDFile
       link: /docs/devops/catalog/pdfile/
+    - name: Local Catalog
+      link: /docs/devops/catalog/local-catalog/
 - label: Orchestrator
   items:
     - name: Overview

@@ -17,6 +17,14 @@ func processTestProviders(ctx basecontext.ApiContext, cmd string) {
 	_ = os.Setenv(constants.SOURCE_ENV_VAR, "test")
 	switch subcommand {
 	case constants.TEST_CATALOG_PROVIDERS_FLAG:
+		// The transports that need no external service run first and always: they are
+		// the ones a developer breaks without noticing, because nothing outside this
+		// process has to be configured for them to matter.
+		if err := tests.TestLocalCatalogProviders(ctx); err != nil {
+			ctx.LogErrorf(err.Error())
+			os.Exit(1)
+		}
+
 		if err := tests.TestCatalogProviders(ctx); err != nil {
 			ctx.LogErrorf(err.Error())
 			os.Exit(1)

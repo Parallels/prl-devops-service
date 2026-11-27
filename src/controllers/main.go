@@ -25,6 +25,19 @@ func RegisterV1Handlers(ctx basecontext.ApiContext) error {
 	}
 	if config.Get().IsCatalog() {
 		registerCatalogManifestHandlers(ctx, version)
+
+		// Serving the catalog directory over HTTP is its own opt-in, separate from
+		// running the catalog module at all. Both halves have to be there: the
+		// switch, and a directory the operator actually named. Enabled with an
+		// unusable path says so once, loudly, and registers nothing — the
+		// alternative is endpoints that 404 everything and leave an operator
+		// guessing whether the feature is on.
+		if cfg := config.Get(); cfg.CatalogLocalHTTPRoot() != "" {
+			RegisterCatalogLocalHttpHandlers(ctx, version)
+		} else if cfg.CatalogLocalHTTPEnabled() {
+			ctx.LogErrorf("%s is enabled but %s is not a usable absolute directory: the local catalog endpoints are not registered",
+				constants.CatalogLocalHTTPEnabledEnvVar, constants.CatalogLocalPathEnvVar)
+		}
 	}
 	if config.Get().IsModuleEnabled(constants.HOST_MODE) {
 		registerPackerTemplatesHandlers(ctx, version)

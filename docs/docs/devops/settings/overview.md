@@ -133,7 +133,7 @@ has a `type` (`string` / `int` / `bool`), a `default_value`, an optional
 a `requires_restart` flag. A write for a key that is not in the catalog, has the
 wrong type, or uses a value outside the allowed list is rejected with `400`.
 
-These are the 23 keys currently in the catalog:
+These are the 32 keys currently in the catalog:
 
 | Key | Type | Applies to | Restart required |
 |-----|------|-----------|------------------|
@@ -160,6 +160,27 @@ These are the 23 keys currently in the catalog:
 | `CATALOG_COMPRESS_VM_RATIO` | string (`best_speed,balanced,best_compression,no_compression,default`) | orchestrator | no |
 | `DISABLE_CATALOG_PROVIDER_STREAMING` | bool | all | no |
 | `CATALOG_ENABLE_PROVIDER_CREDENTIALS_OBFUSCATION` | bool | all | no |
+| `PLACEMENT_RESERVATION_ENABLED` | bool | orchestrator | no |
+| `PLACEMENT_RESERVATION_TTL_MINUTES` | int | orchestrator | yes |
+| `PLACEMENT_RECONCILE_INTERVAL_SECONDS` | int | orchestrator | yes |
+| `ORCHESTRATOR_NODE_ID` | string | orchestrator | no |
+| `VM_CPU_ADMISSION_ENABLED` | bool | host | no |
+| `VM_CPU_OVERCOMMIT_RATIO` | string | host | no |
+| `CATALOG_LOCAL_HTTP_ENABLED` | bool | orchestrator | yes |
+| `CATALOG_LOCAL_PATH` | string | orchestrator | yes |
+| `CATALOG_LOCAL_MAX_UPLOAD_MB` | int | orchestrator | yes |
+
+The three `CATALOG_LOCAL_*` keys are flagged `requires_restart` for a reason that is
+worth stating plainly: the routes they control are registered once, at boot. Writing a
+new value stores it, and until the node restarts the endpoints are exactly as they were
+— which is what "the endpoints are not there unless you turn them on" has to mean for
+someone probing the port. See [Serving catalog machines over
+HTTP](../catalog/local-catalog.md).
+
+`ORCHESTRATOR_NODE_ID` is the one key that must never be written to the shared
+orchestrator scope: it identifies one replica in the reservation ledger, and every
+replica attached to the same database that reads the same value would claim to be the
+same node. Write it to `node:<machine-id>`, which `/api/v1/config/hardware` reports.
 
 Two groups of keys are deliberately left out and can never be set this way:
 

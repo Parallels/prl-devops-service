@@ -94,6 +94,36 @@ categories:
           path: /v1/catalog/{catalogId}/{version}/{architecture}/download
           description: This endpoint downloads a catalog manifest version
           title: Downloads a catalog manifest version
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack-get
+          method: get
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+          description: This endpoint downloads a catalog machine pack served from this node's local catalog directory. It is registered only when CATALOG_LOCAL_HTTP_ENABLED is on and CATALOG_LOCAL_PATH names a usable directory, and it requires the pull claim
+          title: Downloads a catalog machine pack
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack-head
+          method: head
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+          description: This endpoint answers the size and published checksum of a catalog machine pack without transferring it
+          title: Heads a catalog machine pack
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack-put
+          method: put
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+          description: This endpoint uploads a catalog machine pack into this node's local catalog directory. It requires the push claim, a registered manifest version, and the X-Package-Checksum header. There is no delete: removal goes through the catalog manifest
+          title: Uploads a catalog machine pack
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata-get
+          method: get
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+          description: This endpoint downloads a catalog machine metadata sidecar served from this node's local catalog directory
+          title: Downloads a catalog machine metadata file
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata-head
+          method: head
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+          description: This endpoint answers the size of a catalog machine metadata sidecar without transferring it
+          title: Heads a catalog machine metadata file
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata-put
+          method: put
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+          description: This endpoint uploads a catalog machine metadata sidecar into this node's local catalog directory. It requires the push claim and a registered manifest version
+          title: Uploads a catalog machine metadata file
         - anchor: /v1/catalog/{catalogId}/{version}/{architecture}/taint-patch
           method: patch
           path: /v1/catalog/{catalogId}/{version}/{architecture}/taint
