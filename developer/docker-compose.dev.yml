@@ -66,6 +66,11 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+      # A first boot runs initdb and the initdb.d scripts before anything listens
+      # on 5432, so the early probes are expected to fail; without this window
+      # they burn retries and the service can be declared unhealthy while it is
+      # still legitimately initialising.
+      start_period: 30s
 
   catalog:
     image: prl-devops-service:local

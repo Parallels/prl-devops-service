@@ -413,8 +413,30 @@ dev-local-build:
 dev-local-dirs:
 	@mkdir -p $(DEV_LOCAL_DATA_DIR)/postgres $(DEV_LOCAL_DATA_DIR)/catalog-machines
 
+# Compose's own dependency gate is not trusted for the bring-up: on a first boot
+# Postgres spends its startup in initdb and the initdb.d scripts, and a dependent
+# started against a still-initialising database reports
+# "dependency failed to start: container postgres is unhealthy" and never starts —
+# the second run worked only because the database had finished by then. So the
+# database comes up alone, is waited for explicitly, and only then do the app
+# nodes start, against a Postgres that is already serving.
 .PHONY: dev-local-up
 dev-local-up: dev-local-dirs dev-local-keys dev-local-build
+	@docker compose -f $(DEV_SERVICES_COMPOSE) up -d postgres
+	@printf 'Waiting for devops-postgres to report healthy'
+	@for i in $$(seq 1 60); do \
+		status=$$(docker inspect --format '{{.State.Health.Status}}' devops-postgres 2>/dev/null || echo starting); \
+		if [ "$$status" = "healthy" ]; then break; fi; \
+		printf '.'; \
+		sleep 2; \
+	done; \
+	echo ""; \
+	if [ "$$status" != "healthy" ]; then \
+		echo "FAIL: devops-postgres is $$status after 120s; last 40 log lines:"; \
+		docker logs --tail 40 devops-postgres 2>&1 | tail -n 40; \
+		exit 1; \
+	fi; \
+	echo "OK:   devops-postgres is healthy"
 	@docker compose -f $(DEV_SERVICES_COMPOSE) up -d --wait
 	@$(MAKE) --no-print-directory dev-local-ps
 

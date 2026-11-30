@@ -318,6 +318,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+      start_period: 30s
 
   catalog:
     image: prl-devops-service:local
@@ -370,9 +371,13 @@ Notes on choices a reviewer should be able to challenge:
 - Health probes hit `/api/health/probe` (`src/restapi/health_controller.go:22`,
   `src/restapi/http_listener.go:229-232`), which needs no credential. Inventing a
   probe endpoint for containers would be dead code the moment the stack changes.
-- `depends_on: service_healthy` plus `start_period` keeps a node from reporting
-  healthy while Postgres is still initialising, which is the usual first-morning
-  mystery.
+- `depends_on: service_healthy` plus `start_period` on Postgres keeps a node from
+  starting while the database is still in `initdb` — the usual first-morning
+  mystery — and is the safety net for anyone running `docker compose` directly.
+  Through `make` it was not enough on its own: the dependents failed with
+  `dependency failed to start: container postgres is unhealthy` and only started on
+  a second run, so the target brings Postgres up alone, waits on its health with a
+  bounded loop that dumps logs on failure, and only then starts the nodes.
 - `restart: unless-stopped` on Postgres only. An application node that crashes
   should stay visible rather than loop.
 - `:delegated` on the bind mount tells Docker Desktop not to sync host-side
@@ -389,7 +394,7 @@ aliases of the new family.
 | `dev-local-keys` | Generate `config/keys/dev.keys` (HMAC secret + base64 RSA PEM) with mode `0600`; no-op if present |
 | `dev-local-build` | Cross-compile linux binary into `out/binaries/`, then `docker build -f developer/Dockerfile.dev -t prl-devops-service:local .`; prints the baked git SHA |
 | `dev-local-dirs` | `mkdir -p` the two mount directories — created, not committed, so nothing of ours sits inside `PGDATA` |
-| `dev-local-up` | `dev-local-dirs` → `dev-local-keys` → `dev-local-build` → `docker compose up -d --wait` |
+| `dev-local-up` | `dev-local-dirs` → `dev-local-keys` → `dev-local-build` → `up -d postgres` → explicit wait on its health → `up -d --wait` |
 | `dev-local-down` | `docker compose down`, data preserved |
 | `dev-local-logs` | `docker compose logs -f catalog orchestrator` |
 | `dev-local-ps` | `docker compose ps` |

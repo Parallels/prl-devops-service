@@ -47,9 +47,12 @@ make dev-local-verify
 ```
 
 The first generates the stack's key material if missing, cross-compiles the
-binary for your own architecture, builds the image, and starts everything
-waiting on health. The second asserts the three containers are healthy and both
-unauthenticated health probes answer.
+binary for your own architecture, builds the image, brings Postgres up and waits
+for it to report healthy before starting the two nodes. That gate is not
+decoration: on a first boot the database spends its startup in `initdb` and the
+init scripts, and a node started against a database still doing that fails its
+dependency check and never comes up. The second asserts the three containers are
+healthy and both unauthenticated health probes answer.
 
 Everything mutable lives in `developer/data/`: the Postgres data directory and
 the catalog directory that serves machine packs. Only the ignore file inside it
@@ -197,6 +200,7 @@ reset.
 | Catalog routes 404, log says the path is not usable | `CATALOG_LOCAL_PATH` is relative, missing, or does not match the compose mount |
 | Node exits at boot about the DSN | Postgres is not healthy yet, or `developer/data/postgres` holds a database from another config |
 | Postgres exits with `Data directory ... is not empty!` | Something other than a cluster is inside `developer/data/postgres`: a placeholder file, a stray `.DS_Store`, or a half-written init. `make dev-local-reset` clears the tree |
+| `dependency failed to start: container postgres is unhealthy` | Only via a direct `docker compose up`, and only on a first boot: Postgres was still running its init scripts. Use `make dev-local-up`, which waits for Postgres to report healthy before starting the nodes |
 | Host module silently absent from a container | `host`, `cache` and `reverse_proxy` are stripped on non-darwin — the mac host is the only place they exist |
 | Login works, then breaks after a restart | Key material was deleted and regenerated; keep `developer/config/keys/` |
 | Catalog node has no `catalog-manager` routes | Correct: a pure catalog node has that module suppressed by design |
