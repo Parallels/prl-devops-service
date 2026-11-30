@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -51,18 +50,26 @@ const (
 	defaultIdleTimeout      = 5 * time.Minute
 )
 
-var (
-	// Use environment variables or defaults
-	operationTimeout = getEnvDuration("REVERSE_PROXY_OPERATION_TIMEOUT", defaultOperationTimeout)
-	shutdownTimeout  = getEnvDuration("REVERSE_PROXY_SHUTDOWN_TIMEOUT", defaultShutdownTimeout)
-	readTimeout      = getEnvDuration("REVERSE_PROXY_READ_TIMEOUT", defaultReadTimeout)
-	writeTimeout     = getEnvDuration("REVERSE_PROXY_WRITE_TIMEOUT", defaultWriteTimeout)
-	idleTimeout      = getEnvDuration("REVERSE_PROXY_IDLE_TIMEOUT", defaultIdleTimeout)
-)
+// Timeouts resolve through the config (file, flag, env, settings) when used,
+// not at package init, so values in the config file are honoured.
+func operationTimeout() time.Duration {
+	return getConfigDuration("REVERSE_PROXY_OPERATION_TIMEOUT", defaultOperationTimeout)
+}
+func shutdownTimeout() time.Duration {
+	return getConfigDuration("REVERSE_PROXY_SHUTDOWN_TIMEOUT", defaultShutdownTimeout)
+}
+func readTimeout() time.Duration {
+	return getConfigDuration("REVERSE_PROXY_READ_TIMEOUT", defaultReadTimeout)
+}
+func writeTimeout() time.Duration {
+	return getConfigDuration("REVERSE_PROXY_WRITE_TIMEOUT", defaultWriteTimeout)
+}
+func idleTimeout() time.Duration {
+	return getConfigDuration("REVERSE_PROXY_IDLE_TIMEOUT", defaultIdleTimeout)
+}
 
-// Helper function to get duration from environment variable
-func getEnvDuration(key string, defaultValue time.Duration) time.Duration {
-	if value := os.Getenv(key); value != "" {
+func getConfigDuration(key string, defaultValue time.Duration) time.Duration {
+	if value := config.Get().GetKey(key); value != "" {
 		if duration, err := time.ParseDuration(value); err == nil {
 			return duration
 		}
@@ -415,7 +422,7 @@ func (rps *ReverseProxyService) Stop() error {
 	rps.hostMu.Unlock()
 
 	// Create shutdown context with timeout
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout())
 	defer cancel()
 
 	// Create a channel to signal when connections are done
@@ -1126,9 +1133,9 @@ func (rps *ReverseProxyService) listenHttpRoute(host *data_models.ReverseProxyHo
 	server := &http.Server{
 		Addr:              hostTarget,
 		Handler:           mux,
-		ReadHeaderTimeout: readTimeout,
-		WriteTimeout:      writeTimeout,
-		IdleTimeout:       idleTimeout,
+		ReadHeaderTimeout: readTimeout(),
+		WriteTimeout:      writeTimeout(),
+		IdleTimeout:       idleTimeout(),
 		MaxHeaderBytes:    1 << 20,
 		ConnState: func(conn net.Conn, state http.ConnState) {
 			connID := fmt.Sprintf("%s-%s", conn.RemoteAddr(), helpers.GenerateId()[:8])
@@ -1278,7 +1285,7 @@ func (rps *ReverseProxyService) initQueue() {
 func (rps *ReverseProxyService) processQueue() {
 	for req := range rps.opQueue {
 		// Create a timeout context for the operation
-		ctx, cancel := context.WithTimeout(context.Background(), operationTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), operationTimeout())
 
 		// Create error channel for the operation
 		done := make(chan error, 1)
@@ -1293,7 +1300,7 @@ func (rps *ReverseProxyService) processQueue() {
 		case err := <-done:
 			req.result <- err
 		case <-ctx.Done():
-			req.result <- fmt.Errorf("operation timed out after %v", operationTimeout)
+			req.result <- fmt.Errorf("operation timed out after %v", operationTimeout())
 		}
 
 		cancel() // Clean up the context

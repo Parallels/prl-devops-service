@@ -31,3 +31,5 @@ environment:
   # Count only this node's resources, so a developer's own VMs are not
   # attributed to the orchestrator pool during a placement run.
   USE_ORCHESTRATOR_RESOURCES: "false"
+  DISABLE_URL_VALIDATION: "true"
+  URL_WHITELIST: "localhost,127.0.0.1"

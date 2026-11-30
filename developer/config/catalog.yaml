@@ -37,3 +37,5 @@ environment:
   # Local development only. Re-applied at boot whenever it differs from what
   # is stored, so a reset password comes back on the next restart.
   ROOT_PASSWORD: "Dev0ps-Loca1-Dev0ps"
+  DISABLE_URL_VALIDATION: "true"
+  URL_WHITELIST: "localhost,127.0.0.1"

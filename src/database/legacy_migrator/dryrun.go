@@ -5,10 +5,10 @@ package legacy_migrator
 // Config.GetKey (src/config/main.go): env var beats CLI flag.
 
 import (
-	"os"
 	"strings"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
+	"github.com/Parallels/prl-devops-service/config"
 	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/cjlapao/common-go/helper"
 )
@@ -21,7 +21,9 @@ import (
 // other repo flag (documented for #427).
 func IsDryRunRequested() bool {
 	flag := strings.TrimSpace(helper.GetFlagValue(constants.MIGRATE_DRY_RUN_FLAG, ""))
-	if v, ok := os.LookupEnv(constants.MIGRATE_DRY_RUN_ENV_VAR); ok {
+	// Config file / env (via the config, not raw os.Getenv). The migration runs
+	// before the database is open, so the machine-local layer is used.
+	if v := config.Get().GetLocalKey(constants.MIGRATE_DRY_RUN_ENV_VAR); v != "" {
 		flag = v
 	}
 	switch strings.ToLower(strings.TrimSpace(flag)) {

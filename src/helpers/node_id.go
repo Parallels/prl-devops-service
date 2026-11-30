@@ -164,8 +164,9 @@ func resolveMachineID() string {
 // resolveNodeID is split out so tests can drive every fallback without
 // fighting the once.
 //
-// The pin is read straight from the environment rather than through
-// config.GetKey: helpers sits below config (config imports helpers), and the
+// The pin is read through the machine-local config layer (config file, flag,
+// environment) rather than config.GetKey: helpers sits below config (config
+// imports helpers) so config registers a resolver, and the
 // central-settings layer would in any case be wrong for this knob if it were
 // *shared* — every replica reads one database, so a single shared node id
 // would hand the same identity to all of them. That is precisely why the
@@ -195,7 +196,7 @@ func resolveNodeID() string {
 // It deliberately does not consult the settings resolver: an override being
 // removed must not read back as still set.
 func DeriveNodeID() string {
-	if pinned := strings.TrimSpace(os.Getenv(constants.OrchestratorNodeIDEnvVar)); pinned != "" {
+	if pinned := strings.TrimSpace(getLocalSetting(constants.OrchestratorNodeIDEnvVar)); pinned != "" {
 		if normalized := normalizeIdentity(pinned); normalized != "" {
 			return normalized
 		}
