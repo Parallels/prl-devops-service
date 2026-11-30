@@ -142,7 +142,9 @@ func TestResolveServesBothArtifacts(t *testing.T) {
 	metadata, err := f.service.Resolve(ctx, testCatalog, testVersion, testArchitecture, ArtifactMetadata)
 	str.NoError(t, err)
 	str.Contains(t, readAll(t, metadata.FullPath), "compressed_checksum")
-	str.Empty(t, metadata.Checksum, "a sidecar has no published checksum of its own")
+	str.Equal(t, md5Of([]byte(readAll(t, metadata.FullPath))), metadata.Checksum,
+		"a sidecar carries no published checksum of its own, so the node vouches for the transfer by hashing it; "+
+			"without this a strict client refuses the first file of every pull")
 }
 
 func TestResolveRejections(t *testing.T) {

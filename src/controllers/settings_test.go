@@ -101,3 +101,50 @@ func TestOrchestratorWriteScopeAddressing(t *testing.T) {
 		}
 	}
 }
+
+// A write addressed with ?node=<machine-id> must still carry its JSON value. The shared
+// body mapper folds the query string into the request form and, on seeing a non-empty
+// form, never reads the body — so the value arrived empty and a per-replica override was
+// stored (or refused) as "".
+func TestDecodeSettingsBodyIgnoresTheQueryString(t *testing.T) {
+	for _, target := range []string{
+		"/v1/orchestrator/settings/values/PLACEMENT_RESERVATION_TTL_MINUTES",
+		"/v1/orchestrator/settings/values/PLACEMENT_RESERVATION_TTL_MINUTES?node=4564ac560dd1",
+		"/v1/orchestrator/settings/values/ORCHESTRATOR_NODE_ID?node=BB-BB-BB-BB&other=1",
+	} {
+		req := httptest.NewRequest(http.MethodPut, target, strings.NewReader(`{"value":"15"}`))
+		req.Header.Set("Content-Type", "application/json")
+
+		var request models.SettingValueRequest
+		if err := decodeSettingsBody(req, &request); err != nil {
+			t.Fatalf("%s: %v", target, err)
+		}
+		if request.Value != "15" {
+			t.Fatalf("%s: value %q, want %q", target, request.Value, "15")
+		}
+	}
+}
+
+// Guards the reason decodeSettingsBody exists: if the shared mapper is ever fixed to read
+// the body whatever the query string says, this stops failing and the local decoder can go.
+func TestSharedBodyMapperDropsTheBodyWhenTheURLHasAQueryString(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPut, "/x?node=abc", strings.NewReader(`{"value":"15"}`))
+	req.Header.Set("Content-Type", "application/json")
+
+	var request models.SettingValueRequest
+	_ = http_helper.MapRequestBody(req, &request)
+	if request.Value == "15" {
+		t.Skip("the shared mapper now reads the body despite a query string; decodeSettingsBody is no longer needed")
+	}
+}
+
+func TestDecodeSettingsBodyRefusesEmptyAndBrokenBodies(t *testing.T) {
+	for name, body := range map[string]string{"empty": "", "blank": "  \n", "not json": "value=15"} {
+		req := httptest.NewRequest(http.MethodPut, "/x?node=abc", strings.NewReader(body))
+
+		var request models.SettingValueRequest
+		if err := decodeSettingsBody(req, &request); err == nil {
+			t.Fatalf("%s: a body that is not a JSON document must be refused", name)
+		}
+	}
+}

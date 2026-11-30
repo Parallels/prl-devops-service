@@ -33,3 +33,4 @@ environment:
   USE_ORCHESTRATOR_RESOURCES: "false"
   DISABLE_URL_VALIDATION: "true"
   URL_WHITELIST: "localhost,127.0.0.1"
+  ROOT_PASSWORD: "Dev0ps-Loca1-Dev0ps"

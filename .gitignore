@@ -52,3 +52,5 @@ package.json
 # otherwise hide it and a fresh clone would boot with no databases.
 developer/config/keys/
 !developer/config/postgres-initdb/*.sql
+!developer/pdfile/*.pdfile
+catalog/

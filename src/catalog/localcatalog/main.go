@@ -11,6 +11,8 @@
 package localcatalog
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -268,7 +270,39 @@ func (s *Service) Resolve(ctx basecontext.ApiContext, catalogID, version, archit
 		resolved.Checksum = s.publishedChecksum(ctx, manifest, catalogID, version, architecture)
 	}
 
+	// The sidecar is where the pack's published checksum lives, so nothing published can
+	// vouch for the sidecar itself. A client that refuses unvouched bytes (the pull
+	// provider does, for every artifact it downloads) would refuse every pull at its
+	// first file. The sidecar is small and bounded, so the node vouches for the transfer
+	// by hashing what it is about to send: this detects a corrupted download, it does
+	// not authenticate the content, which is the pack checksum's job.
+	if artifact == ArtifactMetadata {
+		resolved.Checksum = sidecarTransferChecksum(fullPath, info.Size())
+	}
+
 	return resolved, nil
+}
+
+// sidecarTransferChecksum is the MD5 of a metadata sidecar as served, or "" when it is
+// too large to be one or cannot be read, in which case no checksum is advertised and a
+// strict client will refuse it rather than trust it.
+func sidecarTransferChecksum(fullPath string, size int64) string {
+	if size > maxSidecarBytes {
+		return ""
+	}
+
+	file, err := os.Open(fullPath)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+
+	hash := md5.New()
+	if _, err := io.Copy(hash, io.LimitReader(file, maxSidecarBytes+1)); err != nil {
+		return ""
+	}
+
+	return hex.EncodeToString(hash.Sum(nil))
 }
 
 // sidecarChecksumFields is the part of the metadata document this package reads: the

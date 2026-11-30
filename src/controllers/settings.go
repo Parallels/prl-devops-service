@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"html"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -43,7 +44,6 @@ import (
 	"github.com/Parallels/prl-devops-service/serviceprovider"
 	"github.com/Parallels/prl-devops-service/settings"
 
-	"github.com/cjlapao/common-go/helper/http_helper"
 	"github.com/gorilla/mux"
 )
 
@@ -354,7 +354,7 @@ func SetLocalSettingValueHandler() restapi.ControllerHandler {
 		}
 
 		var request models.SettingValueRequest
-		if err := http_helper.MapRequestBody(r, &request); err != nil {
+		if err := decodeSettingsBody(r, &request); err != nil {
 			diag.AddError(strconv.Itoa(http.StatusBadRequest), "invalid request body: "+err.Error(), "")
 			ReturnApiErrorWithDiagnostics(ctx, w, models.NewDiagnosticsWithCode(diag, http.StatusBadRequest))
 			return
@@ -440,9 +440,35 @@ func storedLocalValue(svc *settings.Service, key string) string {
 
 // scopedSettingWrite maps the body, applies the write at the given scope and
 // echoes the normalized row. Shared by the hosts-global and per-host routes.
+// maxSettingsBodyBytes bounds a settings request body. A value is capped far below this
+// (maxSettingValueBytes in the settings package); the margin is JSON framing.
+const maxSettingsBodyBytes = 64 * 1024
+
+// decodeSettingsBody reads the JSON body of a settings request and nothing else.
+//
+// It exists because http_helper.MapRequestBody calls ParseForm first, and ParseForm folds
+// the URL query string into request.Form. A request addressed with ?node=<machine-id> then
+// looked like a form post, the mapper took its form branch, and the JSON body was never
+// read: the value arrived as "" and was stored (or refused) as an empty override. Settings
+// requests are JSON by contract, so the query string has no business in the body.
+func decodeSettingsBody(r *http.Request, dest interface{}) error {
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxSettingsBodyBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(body) > maxSettingsBodyBytes {
+		return stderrors.New("body is too large")
+	}
+	if strings.TrimSpace(string(body)) == "" {
+		return stderrors.New("body is empty")
+	}
+
+	return json.Unmarshal(body, dest)
+}
+
 func scopedSettingWrite(ctx basecontext.ApiContext, w http.ResponseWriter, r *http.Request, diag *errors.Diagnostics, svc *settings.Service, scope, key string) {
 	var request models.SettingValueRequest
-	if err := http_helper.MapRequestBody(r, &request); err != nil {
+	if err := decodeSettingsBody(r, &request); err != nil {
 		diag.AddError(strconv.Itoa(http.StatusBadRequest), "invalid request body: "+err.Error(), "")
 		ReturnApiErrorWithDiagnostics(ctx, w, models.NewDiagnosticsWithCode(diag, http.StatusBadRequest))
 		return
@@ -751,7 +777,7 @@ func SyncSettingsHandler() restapi.ControllerHandler {
 		}
 
 		var request models.SettingsSyncTargetRequest
-		if err := http_helper.MapRequestBody(r, &request); err != nil {
+		if err := decodeSettingsBody(r, &request); err != nil {
 			diag.AddError(strconv.Itoa(http.StatusBadRequest), "invalid request body: "+err.Error(), "")
 			ReturnApiErrorWithDiagnostics(ctx, w, models.NewDiagnosticsWithCode(diag, http.StatusBadRequest))
 			return

@@ -38,6 +38,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `docs/docs/devops/catalog/local-catalog.md`, with
    `developer/pdfile/push-to-local.pdfile` as the working example of pushing a machine in from
    `~/Parallels`.
+- fix: **a pull from a catalog node's HTTP endpoints no longer fails at its first file.** The pull
+  provider refuses to keep any download the node did not vouch for with an `X-Package-Checksum`, but the node
+  only published one for the pack — the metadata sidecar was served without it, and a sidecar cannot carry its
+  own checksum, so every pull died on `served <name>.meta without a checksum` before a byte of the image moved.
+  The node now hashes the sidecar it is about to send (it is capped at 1 MB) and advertises that, which
+  protects the transfer and leaves the pack checksum as the thing that vouches for the content.
+- fix: **two catalog creates running at once no longer fail each other on the cache-folder access test.**
+  The probe that runs before every create touched and then removed one shared file, so when two overlapped the
+  second `rm` found nothing to remove and the create failed with `Error removing test file in cache folder: ...
+  No such file or directory` — on a test that had passed. Each probe now uses a file name of its own.
+- fix: **a per-replica setting written with `?node=<machine-id>` now keeps its value.** The settings write
+  handlers read the body through a helper that parses the request as a form first, and a URL with a query string
+  counts as a form: the JSON body was never read, so the value arrived empty — `value "" ... is not an integer`
+  for a numeric key, and an empty identity stored for `ORCHESTRATOR_NODE_ID`, which then never renamed the
+  replica. The settings handlers now decode the JSON body directly.
 - feat: **the catalog's storage contracts are now testable without infrastructure**. A
   conformance contract (`catalog/tester`) drives any provider through the promises a host
   depends on — existence, size, published checksum, a pull that arrives byte-for-byte with

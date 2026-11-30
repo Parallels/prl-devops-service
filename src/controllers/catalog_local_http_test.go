@@ -141,6 +141,8 @@ func TestLocalCatalogServesWhatTheCatalogHas(t *testing.T) {
 	metadataResponse, metadata := harness.Get(harness.MetadataURL())
 	str.Equal(t, http.StatusOK, metadataResponse.StatusCode)
 	str.Contains(t, string(metadata), "compressed_checksum")
+	str.Equal(t, checksumOf(metadata), metadataResponse.Header.Get(constants.CatalogLocalHTTPChecksumHeader),
+		"the pull provider refuses any artifact served without a checksum, the sidecar included")
 }
 
 // A host deciding whether to spend fifty gigabytes asks first how big the pack is.
