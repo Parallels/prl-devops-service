@@ -46,6 +46,10 @@ const providerName = constants.LocalStorageProviderType
 const displayName = constants.LocalStorageProviderType + "-http"
 
 const (
+	// catalogPathVariable is the directory provider's key. Its presence in a connection
+	// is how that provider is told apart from this one — see namesDirectory.
+	catalogPathVariable = "catalog_path"
+
 	// apiVersion has to agree with the version the listener registers in
 	// startup/api.go. It is a literal here because a provider that reached into the
 	// config singleton could not be constructed by a test that is not the whole node.
@@ -182,6 +186,14 @@ func (s *HttpProvider) Check(ctx basecontext.ApiContext, connection string) (boo
 		return false, nil
 	}
 
+	// A connection that also names a directory is the directory provider's even though
+	// it carries a host, and this has to be said out loud: a PDFile puts the catalog
+	// endpoint in the host whatever it meant, so a host is not evidence that anybody
+	// asked for a node. Whoever wrote catalog_path= asked for a directory.
+	if namesDirectory(provider) {
+		return false, nil
+	}
+
 	baseURL, apiKey, err := endpoint(provider)
 	if err != nil {
 		ctx.LogWarnf("%s connection is not usable: %v", providerName, err)
@@ -241,6 +253,20 @@ func endpoint(provider *models.CatalogManifestProvider) (string, string, error) 
 	return host, apiKey, nil
 }
 
+// namesDirectory reports whether the connection names a directory on disk. Parse parks
+// anything it does not recognise in Meta, which is where this looks: the key is the
+// operator's text, so it is compared the way an operator writes it rather than the way it
+// happened to be typed.
+func namesDirectory(provider *models.CatalogManifestProvider) bool {
+	for key := range provider.Meta {
+		if strings.EqualFold(strings.TrimSpace(key), catalogPathVariable) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // artifactURL is the only URL this provider builds. Note what is missing from it: the
 // path a manifest row carries. A caller of these endpoints asks for a machine by its
 // identity, and the node decides where those bytes live.
@@ -297,10 +323,30 @@ func (s *HttpProvider) newRequest(ctx basecontext.ApiContext, method, url string
 	// node's access log, in any proxy in between, and in the error text of a failed
 	// request — all of which outlive the job that made it.
 	if s.Config.ApiKey != "" {
-		request.Header.Set("X-Api-Key", base64.StdEncoding.EncodeToString([]byte(s.Config.ApiKey)))
+		request.Header.Set("X-Api-Key", apiKeyHeader(s.Config.ApiKey))
 	}
 
 	return request, nil
+}
+
+// apiKeyHeader is the credential in the shape the node expects.
+//
+// The convention in this repo is that an API key value *is* the header value: the http
+// client sets X-Api-Key verbatim from whatever a connection carried, and creating a key
+// hands back an "encoded" field for exactly that use. So a credential that already
+// decodes to "key:secret" goes out as it arrived. Encoding it a second time is what made
+// a node answer "API key must be in format base64(key:secret)" to a perfectly good key.
+//
+// A credential that is not yet encoded — the plain "key:secret" a connection carries, or
+// a username and password re-joined above — is encoded once here. The two are told apart
+// by the colon: ":" is not in the base64 alphabet, so a value that survives decoding and
+// contains one cannot be a raw key.
+func apiKeyHeader(credential string) string {
+	if decoded, err := base64.StdEncoding.DecodeString(credential); err == nil && strings.Contains(string(decoded), ":") {
+		return credential
+	}
+
+	return base64.StdEncoding.EncodeToString([]byte(credential))
 }
 
 // answer reports what the node said, with enough of the body to act on and not enough
@@ -308,7 +354,16 @@ func (s *HttpProvider) newRequest(ctx basecontext.ApiContext, method, url string
 func answer(response *http.Response) string {
 	snippet, _ := io.ReadAll(io.LimitReader(response.Body, errorBodySnippet))
 
-	return fmt.Sprintf("the catalog node answered %d: %s", response.StatusCode, strings.TrimSpace(string(snippet)))
+	message := fmt.Sprintf("the catalog node answered %d: %s", response.StatusCode, strings.TrimSpace(string(snippet)))
+	if response.StatusCode == http.StatusUnauthorized {
+		// The node takes one kind of credential, and the shape a PDFile carries is easy
+		// to get wrong: an API key is not a user, and no amount of retrying makes one
+		// of the other. Say which one these endpoints answer to.
+		message += "; these endpoints authenticate with an API key of that node (the value the" +
+			" API returns as \"encoded\" when the key is created), not with a username and password"
+	}
+
+	return message
 }
 
 // FileChecksum asks the node what it thinks the bytes are. The node publishes the

@@ -35,7 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to these endpoints, `catalog_path=<folder>` reads the disk, and neither ever does the
   other's job. Everything is behind `CATALOG_LOCAL_HTTP_ENABLED`, which defaults to off —
   and off means the routes are not registered at all, not that they answer "no". Documented
-  in `docs/docs/devops/catalog/local-catalog.md`.
+  in `docs/docs/devops/catalog/local-catalog.md`, with
+   `pdfile/push-to-local.pdfile` as the working example of pushing a machine in from
+   `~/Parallels`.
 - feat: **the catalog's storage contracts are now testable without infrastructure**. A
   conformance contract (`catalog/tester`) drives any provider through the promises a host
   depends on — existence, size, published checksum, a pull that arrives byte-for-byte with

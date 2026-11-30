@@ -144,11 +144,19 @@ The credential is sent as `X-Api-Key`, base64 of `key-name:secret`, and appears 
 else: not in a URL, not in a log line, not in an error message. An error that names the
 node names the node and the status, never the credential that failed.
 
+It has to be an **API key of that node**, and specifically the value the API hands back as
+`encoded` when the key is created — `AUTHENTICATE API_KEY` in a PDFile, `api_key=` in a
+connection string. A username and a password are not one of these: these endpoints answer
+to keys, and the node says so in the `401` instead of leaving the operator to guess why a
+perfectly good password did not work.
+
 Both are written as `provider=local-storage` — that is what the operator types and what
 the node calls its directory — and the catalog service keeps them as two providers told
 apart by which half of the connection is filled in: a connection that names a directory
 is never answered over the network, and a connection that names a host never reads the
-local disk.
+local disk. A connection that names **both** is the directory's, and that case is not
+hypothetical: a PDFile carries the catalog endpoint as its host whatever it meant, so a
+host is no evidence that anyone asked for a node, while `catalog_path=` is.
 
 ## Uploading
 
@@ -166,9 +174,21 @@ way the catalog's own push flow does.
 A machine's row must exist before its bytes are uploaded: an upload for a machine the
 catalog has never registered is refused with `409`. The HTTP transport declares this
 requirement to the push flow, which registers the manifest first and then sends bytes.
-If the bytes fail to arrive after that, the row is left in place and a warning is
-recorded — an orphan row that answers `404` is recoverable and visible; a half-written
-one silently replaced is not.
+The row is registered with the file names its identity derives — the same names the
+endpoints address the artifacts by — because that is what lets the node check an arriving
+file against what it promised instead of storing whatever it was handed. If the bytes fail
+to arrive after that, the row is left in place and a warning is recorded — an orphan row
+that answers `404` is recoverable and visible; a half-written one silently replaced is not.
+
+`pdfile/push-to-local.pdfile` in the repository is this flow as a working file: an empty
+VM from `~/Parallels`, pushed to the catalog node of the [local testing stack]({{ site.url }}{{ site.baseurl }}/docs/devops/getting-started/local-testing-stack/),
+with the key to mint and the checks to run written beside the directives it needs.
+
+One trap in it is worth repeating here: address the node as `localhost` or by name, not as
+`127.0.0.1`. A connection whose host is the literal `127.0.0.1` is taken to be a machine
+that is its own catalog, and the manifest is then registered in the pushing client's local
+database instead of on the node — the bytes land in the catalog directory and no catalog
+knows about them, which is the invisible weight this whole ordering exists to avoid.
 
 ## What it is not
 

@@ -141,6 +141,15 @@ To make the orchestrator index this catalog, register it with
 `POST /api/v1/catalog-managers`; the body fields are in the
 [API reference]({{ site.url }}{{ site.baseurl }}/docs/devops/restapi/reference/catalogs/).
 
+To put a machine *into* this catalog from the mac, `pdfile/push-to-local.pdfile` is
+the worked example — an empty VM out of `~/Parallels`, compressed and uploaded by
+`prldevops push`, with the key to mint written beside the directives that need it.
+One difference from the pull above: a push names the node `localhost`, not
+`127.0.0.1`. A host given as the literal `127.0.0.1` is taken to be a machine that is
+its own catalog, so the manifest registers in the pushing client's database while the
+bytes sit on the node unlisted. What else the node refuses, and why, is on the
+[local catalog page]({{ site.url }}{{ site.baseurl }}/docs/devops/catalog/local-catalog/).
+
 ## Joining the mac host
 
 ```bash

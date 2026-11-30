@@ -222,6 +222,16 @@ func (s *CatalogManifestService) Push(r *models.PushCatalogManifestRequest) *mod
 		// loud rather than rolling back on its own — the row may live on another node,
 		// and deleting it from here would be an act nobody asked for.
 		if common.RequiresManifestFirst(rs) && catalogManifest == nil {
+			// The row the node stores is this manifest, so the names the endpoints
+			// address the artifact by have to be on it before it is registered, not
+			// added after the bytes land. A row created without them names nothing, and
+			// the node can only answer the upload that follows by refusing it: it would
+			// be told to store bytes under names its own row does not carry. These are
+			// the same values pushCreateNewManifest assigns, arrived at the same way.
+			manifest.Path = manifestPath
+			manifest.PackFile = s.getPackFilename(manifest.Name)
+			manifest.MetadataFile = s.getMetaFilename(manifest.Name)
+
 			if err := register(); err != nil {
 				manifest.AddError(err)
 				break

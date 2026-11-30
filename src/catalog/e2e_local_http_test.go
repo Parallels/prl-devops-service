@@ -208,4 +208,11 @@ func TestTheDiskProviderDoesNotAnswerForAHost(t *testing.T) {
 	str.NotEqual(t, disk.Name(), provider.Name(), "the catalog service keeps one provider per name: two transports sharing a name means one of them never gets registered")
 	_, isHttp := disk.(*localhttp.HttpProvider)
 	str.False(t, isHttp, "a connection that names a directory must not be taken over the network")
+
+	// Both halves at once is not hypothetical: a PDFile carries the catalog endpoint as a
+	// host whatever it meant, so an operator who asked for a directory still arrives with
+	// a host attached. The directory is what was asked for.
+	either := providerFor(t, harness.Connection()+";catalog_path="+harness.Root())
+	_, isHttp = either.(*localhttp.HttpProvider)
+	str.False(t, isHttp, "a connection that names a directory is the directory provider's, host or no host")
 }

@@ -170,6 +170,14 @@ func TestCheckDecidesByWhichHalfOfTheConnectionIsFilled(t *testing.T) {
 		{name: "names a host", connection: "provider=local-storage;host=127.0.0.1:8080", expect: true},
 		{name: "names a host with credentials", connection: "provider=local-storage;host=key:secret@127.0.0.1:8080", expect: true},
 		{name: "names a directory instead", connection: "provider=local-storage;catalog_path=/var/packs", expect: false},
+		{
+			// A PDFile carries the catalog endpoint as a host whatever it meant, so both
+			// halves can arrive together. The one that names a directory wins: whoever
+			// wrote catalog_path= asked for a directory, not for a node.
+			name:       "names a directory as well as a host",
+			connection: "provider=local-storage;host=" + testKey + "@127.0.0.1:8080;catalog_path=/var/packs",
+			expect:     false,
+		},
 		{name: "names nothing", connection: "provider=local-storage", expect: false},
 		{name: "is somebody else's provider", connection: "provider=aws_s3_bucket;host=127.0.0.1:8080", expect: false},
 		{name: "names a host with no host left", connection: "provider=local-storage;host=@", expect: false},
@@ -200,6 +208,40 @@ func TestCredentialsNeverReachTheUrl(t *testing.T) {
 	str.NotContains(t, request.URL.String(), "s3cr3t", "a credential in a URL is a credential in an access log")
 	str.NotContains(t, request.URL.String(), testKey)
 	str.Equal(t, base64.StdEncoding.EncodeToString([]byte(testKey)), request.Header.Get("X-Api-Key"))
+}
+
+// A key is handed out already encoded — creating one returns the value to use under
+// "encoded" — and a connection may carry either that or the plain "key:secret". Both have
+// to reach the node carrying exactly one encoding: a doubly encoded credential is answered
+// as a malformed key, and nothing in the PDFile shows the operator why.
+func TestACredentialCarriesExactlyOneEncoding(t *testing.T) {
+	encoded := base64.StdEncoding.EncodeToString([]byte(testKey))
+
+	for _, entry := range []struct {
+		name       string
+		credential string
+	}{
+		{name: "the plain key and secret", credential: testKey},
+		{name: "the value the API hands back", credential: encoded},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			node := newFakeNode(t)
+			provider := NewLocalHttpProvider()
+
+			ok, err := provider.Check(testCtx(), fmt.Sprintf("provider=%s;host=%s@%s",
+				constants.LocalStorageProviderType, entry.credential, strings.TrimPrefix(node.server.URL, "http://")))
+			str.NoError(t, err)
+			str.True(t, ok)
+
+			provider.SetCatalogIdentity(testCatalog, testVersion, testArchitecture)
+
+			_, err = provider.FileExists(testCtx(), "whatever/the/row/says", testPackFile)
+			str.NoError(t, err)
+
+			str.Equal(t, encoded, node.last(t).Header.Get("X-Api-Key"),
+				"the node must be given exactly one encoding of %q", entry.credential)
+		})
+	}
 }
 
 // The identity is the provider's only defence against a manifest row that names a
