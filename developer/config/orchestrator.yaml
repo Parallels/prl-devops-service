@@ -1,0 +1,34 @@
+# Local testing stack — orchestrator node.
+#
+# Booted by developer/docker-compose.dev.yml as:
+#   prldevops api --config=/etc/devops/orchestrator.yaml
+#
+# Everything in this file is a local-development value. One key, one place:
+# environment variables outrank the config file, so a value duplicated into
+# the compose file stops being editable here. Per-experiment overrides belong
+# in the settings service, which outranks this file.
+environment:
+  # catalog_manager is what indexes remote catalogs and their manifests — the
+  # half the catalog node deliberately does not run.
+  ENABLED_MODULES: "api,cors,orchestrator,catalog_manager"
+  API_PORT: "5081"
+  API_PREFIX: "/api"
+  LOG_LEVEL: "info"
+  TLS_ENABLED: "false"
+
+  # Its own database, so two AutoMigrate runs can never touch the same schema.
+  DB_TYPE: "postgres"
+  DB_DSN: "postgres://devops:devops@postgres:5432/devops_orchestrator?sslmode=disable"
+
+  # Pinned replica identity. Unset, a node derives one from hardware id and
+  # falls back to hostname, so a restart can strand capacity under reservations
+  # that no longer name this replica (src/constants/placement.go).
+  ORCHESTRATOR_NODE_ID: "orchestrator-local"
+
+  # PLACEMENT_RESERVATION_TTL_MINUTES deliberately stays at the 120-minute
+  # default: a real clone plus sysprep off a remote catalog runs for the better
+  # part of an hour, and a shorter lease hands the reserved capacity to another
+  # create while the first is still in flight — which is the exact bug the
+  # feature exists to close. Shorten it through the settings API for one test,
+  # not here.
+  ROOT_PASSWORD: "Dev0ps-Loca1-Dev0ps"

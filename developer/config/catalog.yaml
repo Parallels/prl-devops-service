@@ -1,0 +1,39 @@
+# Local testing stack — catalog node.
+#
+# Booted by developer/docker-compose.dev.yml as:
+#   prldevops api --config=/etc/devops/catalog.yaml
+#
+# Everything in this file is a local-development value. Never reuse it, and
+# never move a value out of here into the compose file: environment variables
+# outrank the config file, so a key set in both silently stops being editable
+# here. One key, one place.
+#
+# Values for a single experiment belong in the settings service instead — the
+# database override outranks this file, and it does not dirty the working tree.
+environment:
+  # A pure catalog node: no host, no orchestrator. `catalog_manager` is
+  # suppressed for exactly this combination (src/config/modules.go), so the
+  # node serves artifacts and its own manifests, and indexes nothing.
+  ENABLED_MODULES: "api,cors,catalog"
+  API_PORT: "5080"
+  API_PREFIX: "/api"
+  LOG_LEVEL: "info"
+  TLS_ENABLED: "false"
+
+  # Its own database, so two AutoMigrate runs can never touch the same schema.
+  # Reached by service name on the compose network, not through 127.0.0.1.
+  DB_TYPE: "postgres"
+  DB_DSN: "postgres://devops:devops@postgres:5432/devops_catalog?sslmode=disable"
+
+  # Serve machine packs from one directory over the same HTTP routes a bucket
+  # would answer, so a host exercises the real remote-pull path against a
+  # laptop. The path is absolute inside the container and must match the
+  # bind mount in the compose file; relative or missing means the routes are
+  # simply not registered, with a line in the boot log saying so.
+  CATALOG_LOCAL_HTTP_ENABLED: "true"
+  CATALOG_LOCAL_PATH: "/var/lib/devops/catalog-machines"
+  CATALOG_LOCAL_MAX_UPLOAD_MB: "51200"
+
+  # Local development only. Re-applied at boot whenever it differs from what
+  # is stored, so a reset password comes back on the next restart.
+  ROOT_PASSWORD: "Dev0ps-Loca1-Dev0ps"
