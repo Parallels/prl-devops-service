@@ -2,7 +2,7 @@
 #
 #   make dev-local-up                 # catalog node on 5080, orchestrator on 5081
 #   make dev-host-build               # the prldevops you are about to run
-#   prldevops push pdfile/push-to-local.pdfile
+#   prldevops push developer/pdfile/push-to-local.pdfile
 #
 # Run it from the repository root. What happens, in the order the push reports it:
 # the bundle under LOCAL_PATH is compressed here into <catalog_id>-<architecture>-
@@ -10,6 +10,11 @@
 # its catalog/local endpoints, and the manifest is registered on that node — so the
 # machine is pullable by any host that is told about that catalog, including the host
 # agent on this same Mac.
+#
+# This file lives beside the stack's own config in developer/config, because the node it
+# pushes to is the one those files describe. The port, the root password and the
+# directory the pack lands in are all set there and only quoted here — change them there
+# and what is written below goes stale.
 #
 # ---------------------------------------------------------------------------
 # Three things to fill in before the first run.

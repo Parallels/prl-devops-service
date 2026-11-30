@@ -180,9 +180,12 @@ file against what it promised instead of storing whatever it was handed. If the 
 to arrive after that, the row is left in place and a warning is recorded — an orphan row
 that answers `404` is recoverable and visible; a half-written one silently replaced is not.
 
-`pdfile/push-to-local.pdfile` in the repository is this flow as a working file: an empty
-VM from `~/Parallels`, pushed to the catalog node of the [local testing stack]({{ site.url }}{{ site.baseurl }}/docs/devops/getting-started/local-testing-stack/),
-with the key to mint and the checks to run written beside the directives it needs.
+`developer/pdfile/push-to-local.pdfile` is this flow as a working file: an empty VM from
+`~/Parallels`, pushed to the catalog node of the
+[local testing stack]({{ site.url }}{{ site.baseurl }}/docs/devops/getting-started/local-testing-stack/),
+with the key to mint and the checks to run written beside the directives it needs. It
+lives under `developer/`, next to the config of the stack it pushes to, so that whoever
+sets the stack up finds the machine that tests it in the same folder.
 
 One trap in it is worth repeating here: address the node as `localhost` or by name, not as
 `127.0.0.1`. A connection whose host is the literal `127.0.0.1` is taken to be a machine
