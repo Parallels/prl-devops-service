@@ -52,8 +52,11 @@ waiting on health. The second asserts the three containers are healthy and both
 unauthenticated health probes answer.
 
 Everything mutable lives in `developer/data/`: the Postgres data directory and
-the catalog directory that serves machine packs. The folder is tracked so a
-fresh clone works; its contents are not.
+the catalog directory that serves machine packs. Only the ignore file inside it
+is tracked; the two directories are created by `make dev-local-dirs`. Nothing of
+ours may sit inside `developer/data/postgres` — that path is `PGDATA`, and a
+stray file in there, even an empty placeholder, makes Postgres refuse to
+initialise its cluster.
 
 ## One key, one place
 
@@ -178,7 +181,7 @@ reservations that name a replica that no longer exists.
 
 ```bash
 make dev-local-down    # stop, keep data
-make dev-local-reset   # stop, empty developer/data, tracked keep files survive
+make dev-local-reset   # stop, empty developer/data, recreate the mounts
 ```
 
 The Postgres init script under
@@ -193,6 +196,7 @@ reset.
 | compose refuses to start, missing `dev.keys` | Run `make dev-local-keys` (or `make dev-local-up`, which runs it) |
 | Catalog routes 404, log says the path is not usable | `CATALOG_LOCAL_PATH` is relative, missing, or does not match the compose mount |
 | Node exits at boot about the DSN | Postgres is not healthy yet, or `developer/data/postgres` holds a database from another config |
+| Postgres exits with `Data directory ... is not empty!` | Something other than a cluster is inside `developer/data/postgres`: a placeholder file, a stray `.DS_Store`, or a half-written init. `make dev-local-reset` clears the tree |
 | Host module silently absent from a container | `host`, `cache` and `reverse_proxy` are stripped on non-darwin — the mac host is the only place they exist |
 | Login works, then breaks after a restart | Key material was deleted and regenerated; keep `developer/config/keys/` |
 | Catalog node has no `catalog-manager` routes | Correct: a pure catalog node has that module suppressed by design |

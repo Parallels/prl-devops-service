@@ -39,8 +39,10 @@ These are the things a later edit breaks without noticing.
 6. **Host state lives outside the repo**, under `$HOME/.prl-devops-dev`, exported by
    `dev-host-run`. `developer/data` holds only compose state, which is what makes
    `dev-local-reset` safe.
-7. **`dev-local-reset` preserves tracked files** in `developer/data`: `.gitkeep` and the
-   `.gitignore` itself.
+7. **`dev-local-reset` preserves the one tracked file** in `developer/data` — its
+   `.gitignore` — then re-runs `dev-local-dirs`. Nothing else in there is tracked, and
+   nothing of ours may be created inside the Postgres mount: `PGDATA` has to be empty or
+   a real cluster, never empty-plus-a-placeholder.
 
 ## 3. Acceptance ladder
 

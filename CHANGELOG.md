@@ -14,8 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under test there, and joins through the orchestrator like any other host. Each node reads exactly one file
   from `developer/config`, and the compose file deliberately carries no `environment:` block for them: an
   environment variable outranks the config file, so a key set in both would silently stop being editable where
-  a developer looks for it. Everything mutable lives in `developer/data`, tracked as a folder and ignored as
-  files, with the host's own state kept outside the repository under `$HOME/.prl-devops-dev` so a reset can
+  a developer looks for it. Everything mutable lives in `developer/data`, ignored outright, its mount
+  directories created by `make dev-local-dirs` rather than committed — a placeholder file inside the Postgres
+  mount is `PGDATA` content, and Postgres refuses to initialise a non-empty one — with the host's own state
+  kept outside the repository under `$HOME/.prl-devops-dev` so a reset can
   never delete a developer's VMs. `make dev-local-up` builds and starts it, `make dev-local-verify` proves it,
   `make dev-host-build/run/register` bring the mac into it. Documented in
   `docs/docs/devops/getting-started/local-testing-stack.md`.

@@ -15,9 +15,10 @@
 3. `developer/config/{catalog,orchestrator,host}.yaml` — one file per node, every key in exactly
    one of them.
 4. `developer/config/postgres-initdb/01-databases.sql` — `CREATE DATABASE` for both nodes.
-5. `developer/data/**` — the tree plus `developer/data/.gitignore`. The ignore file has to
-   re-allow the directories, not just the keep files: git does not descend into an ignored
-   directory, so a bare `.gitkeep` negation leaves a fresh clone with nothing to mount.
+5. `developer/data/**` — the tree plus `developer/data/.gitignore`, which ignores everything
+   but itself. The two mount directories are created by `make dev-local-dirs` rather than
+   committed with keep files: a placeholder inside the Postgres mount is `PGDATA` content,
+   and the image refuses to initialise a cluster in a non-empty one.
 6. Root `.gitignore` — `developer/config/keys/` and
    `!developer/config/postgres-initdb/*.sql`.
 7. `Makefile` — `dev-local-keys`, `-build`, `-up`, `-down`, `-ps`, `-logs`, `-verify`, `-reset`;
@@ -31,8 +32,9 @@
 - Cross-compile step of `dev-local-build` produces `out/binaries/prl-devops-service-linux-amd64`.
 - All four YAML files parse with `gopkg.in/yaml.v3`, the parser the service itself uses.
 - Every new target dry-runs under `make -n`, recipe tabs intact, `GOARCH` derived from `uname -m`.
-- gitignore rules checked with `git check-ignore`: initdb SQL and both `.gitkeep` tracked;
-  `developer/data/postgres/PG_VERSION` and `config/keys/dev.keys` ignored.
+- gitignore rules checked with `git check-ignore`: initdb SQL tracked;
+  `developer/data/postgres/PG_VERSION` and `config/keys/dev.keys` ignored; nothing but
+  `.gitignore` tracked under `developer/data`.
 
 ## Not verified here
 

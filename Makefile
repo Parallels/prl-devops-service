@@ -405,8 +405,16 @@ dev-local-build:
 	@docker build --build-arg BINARY=$(notdir $(DEV_LOCAL_BINARY)) -t $(DEV_LOCAL_IMAGE) -f developer/Dockerfile.dev .
 	@echo "Built $(DEV_LOCAL_IMAGE) from commit $(GIT_COMMIT)."
 
+# The two mount directories are created instead of committed. A placeholder file
+# inside the Postgres mount is precisely what makes its entrypoint refuse to
+# initialise the cluster ("Data directory ... is not empty!"), so nothing of ours
+# may live in there.
+.PHONY: dev-local-dirs
+dev-local-dirs:
+	@mkdir -p $(DEV_LOCAL_DATA_DIR)/postgres $(DEV_LOCAL_DATA_DIR)/catalog-machines
+
 .PHONY: dev-local-up
-dev-local-up: dev-local-keys dev-local-build
+dev-local-up: dev-local-dirs dev-local-keys dev-local-build
 	@docker compose -f $(DEV_SERVICES_COMPOSE) up -d --wait
 	@$(MAKE) --no-print-directory dev-local-ps
 
@@ -448,13 +456,15 @@ dev-local-verify:
 
 # Empties the data folder so the Postgres init scripts run again. The tracked
 # .gitignore inside it is what keeps a thousand Postgres files out of
-# `git status`, so it survives alongside the keep files.
+# `git status`, so it survives; the mount directories are recreated because
+# `find -delete` sweeps empty directories along with their contents.
 .PHONY: dev-local-reset
 dev-local-reset:
 	@docker compose -f $(DEV_SERVICES_COMPOSE) down
 	@find $(DEV_LOCAL_DATA_DIR) -mindepth 1 -depth \
-		-not -name '.gitkeep' -not -name '.gitignore' -delete
-	@echo "Emptied $(DEV_LOCAL_DATA_DIR); tracked keep files preserved."
+		-not -name '.gitignore' -delete
+	@$(MAKE) --no-print-directory dev-local-dirs
+	@echo "Emptied $(DEV_LOCAL_DATA_DIR); mount directories recreated."
 
 .PHONY: dev-services-up
 dev-services-up: dev-local-up

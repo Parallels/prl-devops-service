@@ -106,23 +106,22 @@ developer/
       01-databases.sql            # creates devops_catalog and devops_orchestrator
     keys/                         # generated, gitignored, mode 0600
       dev.keys                    # JWT_HMACS_SECRET + ENCRYPTION_PRIVATE_KEY
-  data/                           # tracked tree, contents ignored
-    .gitignore                    # see the pattern below — not just '*' + a .gitkeep negation
-    postgres/.gitkeep             # PGDATA
-    catalog-machines/.gitkeep     # CATALOG_LOCAL_PATH
+  data/                           # generated state; nothing inside it is committed
+    .gitignore                    # '*' — the mount folders are created by the Makefile
 ```
 
-`developer/data/.gitignore` has to re-allow the directories themselves, not only
-the keep files, because git does not descend into an ignored directory and would
-therefore never accept the `.gitkeep` files on a fresh clone:
+Nothing but the ignore file is committed inside `developer/data/`. The two mount
+directories are created by `make dev-local-dirs` rather than kept in git with
+placeholder files, because a placeholder file inside the Postgres mount is
+`PGDATA` content as far as the image's entrypoint is concerned: with
+`PGDATA` non-empty the Postgres entrypoint refuses to initialise the cluster
+(`Data directory /var/lib/postgresql/data is not empty!`) and the database never
+comes up. A convention whose empty file costs the stack its first boot is not
+worth two `mkdir`s.
 
 ```gitignore
 *
 !/.gitignore
-!/postgres/
-!/catalog-machines/
-!/postgres/.gitkeep
-!/catalog-machines/.gitkeep
 ```
 
 `developer/data/` holds compose-owned state only. The macOS host keeps its
@@ -389,12 +388,13 @@ aliases of the new family.
 |---|---|
 | `dev-local-keys` | Generate `config/keys/dev.keys` (HMAC secret + base64 RSA PEM) with mode `0600`; no-op if present |
 | `dev-local-build` | Cross-compile linux binary into `out/binaries/`, then `docker build -f developer/Dockerfile.dev -t prl-devops-service:local .`; prints the baked git SHA |
-| `dev-local-up` | `dev-local-keys` → `dev-local-build` → `docker compose up -d --wait` |
+| `dev-local-dirs` | `mkdir -p` the two mount directories — created, not committed, so nothing of ours sits inside `PGDATA` |
+| `dev-local-up` | `dev-local-dirs` → `dev-local-keys` → `dev-local-build` → `docker compose up -d --wait` |
 | `dev-local-down` | `docker compose down`, data preserved |
 | `dev-local-logs` | `docker compose logs -f catalog orchestrator` |
 | `dev-local-ps` | `docker compose ps` |
 | `dev-local-verify` | Assert 3 services healthy and both `/api/health/probe` endpoints answer; exit non-zero otherwise |
-| `dev-local-reset` | `down`, then empty `developer/data/**` keeping the tracked `.gitkeep` **and** `.gitignore` files |
+| `dev-local-reset` | `down`, then empty `developer/data/**` keeping the tracked `.gitignore`, then `dev-local-dirs` to put the mount directories back |
 | `dev-services-up` / `dev-services-down` | Existing aliases, retargeted at this stack |
 | `dev-host-build` | Build the darwin binary (`make build`) into `out/binaries/prldevops` |
 | `dev-host-run` | Run it with `--config=<abs>/developer/config/host.yaml` plus absolute host state paths (below) |
@@ -404,14 +404,16 @@ aliases of the new family.
 the command cannot escape the folder:
 
 ```make
-find developer/data -mindepth 1 -depth \
-  -not -name '.gitkeep' -not -name '.gitignore' -delete
+find developer/data -mindepth 1 -depth -not -name '.gitignore' -delete
+$(MAKE) --no-print-directory dev-local-dirs
 ```
 
-Both names are excluded deliberately. The `.gitignore` inside `developer/data/`
-is itself tracked — it is the thing that keeps Postgres's thousand files out of
-`git status` — and a reset that deleted it would leave a developer's next commit
-carrying database internals.
+Only the ignore file is excluded, deliberately: it is tracked, it is the thing
+that keeps Postgres's thousand files out of `git status`, and a reset that
+deleted it would leave a developer's next commit carrying database internals. The
+mount directories do not survive the sweep — `find -delete` walks depth-first and
+takes empty directories with it — which is why the reset re-runs `dev-local-dirs`
+instead of assuming the tree is still there.
 
 `dev-host-register` deliberately does not mint the enrollment token: that needs a
 root login and `POST /api/v1/orchestrator/enrollment-token`, which is stage 2
