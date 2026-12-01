@@ -133,7 +133,9 @@ func (s *CatalogManifestService) ImportVm(r *models.ImportVmRequest) *models.Imp
 	}
 
 	if !foundProvider {
-		err := errors.Newf("provider %v not found", provider.String())
+		// SafeString: this error is returned to the caller, and the connection
+		// string carries the storage credentials.
+		err := errors.Newf("provider %v not found", provider.SafeString())
 		response.AddError(err)
 	}
 

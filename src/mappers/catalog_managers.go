@@ -31,7 +31,7 @@ func ToCatalogManagerResponse(mgr *data_models.CatalogManager, includeCredential
 		cfg := config.Get()
 		res.Username = mgr.Username
 		if mgr.Password != "" && cfg.EncryptionPrivateKey() != "" {
-			if decrypted, err := security.DecryptString(cfg.EncryptionPrivateKey(), []byte(mgr.Password)); err == nil {
+			if decrypted, err := security.DecryptStringFromText(cfg.EncryptionPrivateKey(), mgr.Password); err == nil {
 				res.Password = decrypted
 			}
 		} else {
@@ -39,7 +39,7 @@ func ToCatalogManagerResponse(mgr *data_models.CatalogManager, includeCredential
 		}
 
 		if mgr.ApiKey != "" && cfg.EncryptionPrivateKey() != "" {
-			if decrypted, err := security.DecryptString(cfg.EncryptionPrivateKey(), []byte(mgr.ApiKey)); err == nil {
+			if decrypted, err := security.DecryptStringFromText(cfg.EncryptionPrivateKey(), mgr.ApiKey); err == nil {
 				res.ApiKey = decrypted
 			}
 		} else {
@@ -91,8 +91,8 @@ func FromCatalogManagerRequest(req *models.CatalogManagerRequest) *data_models.C
 	// Encrypt the credentials if present
 	if req.Password != "" {
 		if cfg.EncryptionPrivateKey() != "" {
-			if encrypted, err := security.EncryptString(cfg.EncryptionPrivateKey(), req.Password); err == nil {
-				res.Password = string(encrypted)
+			if encrypted, err := security.EncryptStringToText(cfg.EncryptionPrivateKey(), req.Password); err == nil {
+				res.Password = encrypted
 			}
 		} else {
 			res.Password = req.Password
@@ -101,8 +101,8 @@ func FromCatalogManagerRequest(req *models.CatalogManagerRequest) *data_models.C
 
 	if req.ApiKey != "" {
 		if cfg.EncryptionPrivateKey() != "" {
-			if encrypted, err := security.EncryptString(cfg.EncryptionPrivateKey(), req.ApiKey); err == nil {
-				res.ApiKey = string(encrypted)
+			if encrypted, err := security.EncryptStringToText(cfg.EncryptionPrivateKey(), req.ApiKey); err == nil {
+				res.ApiKey = encrypted
 			}
 		} else {
 			res.ApiKey = req.ApiKey
@@ -131,8 +131,8 @@ func UpdateCatalogManagerFromRequest(mgr *data_models.CatalogManager, req *model
 	// Only update credentials if they are provided (prevent wiping them out on normal updates)
 	if req.Password != "" {
 		if cfg.EncryptionPrivateKey() != "" {
-			if encrypted, err := security.EncryptString(cfg.EncryptionPrivateKey(), req.Password); err == nil {
-				mgr.Password = string(encrypted)
+			if encrypted, err := security.EncryptStringToText(cfg.EncryptionPrivateKey(), req.Password); err == nil {
+				mgr.Password = encrypted
 			}
 		} else {
 			mgr.Password = req.Password
@@ -141,8 +141,8 @@ func UpdateCatalogManagerFromRequest(mgr *data_models.CatalogManager, req *model
 
 	if req.ApiKey != "" {
 		if cfg.EncryptionPrivateKey() != "" {
-			if encrypted, err := security.EncryptString(cfg.EncryptionPrivateKey(), req.ApiKey); err == nil {
-				mgr.ApiKey = string(encrypted)
+			if encrypted, err := security.EncryptStringToText(cfg.EncryptionPrivateKey(), req.ApiKey); err == nil {
+				mgr.ApiKey = encrypted
 			}
 		} else {
 			mgr.ApiKey = req.ApiKey

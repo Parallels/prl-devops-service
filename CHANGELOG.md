@@ -5,6 +5,141 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] - Unreleased
 
+- feat: **a catalog node and an orchestrator node now come up together on a laptop**, so the features that
+  only exist between nodes — placement deciding which host gets a VM, a host pulling a machine pack from a
+  peer — can be exercised without a deployment and without somebody's object storage.
+  `developer/docker-compose.dev.yml` brings up `devops-catalog` on `127.0.0.1:5080`, `devops-orchestrator` on
+  `127.0.0.1:5081` and one Postgres on `5436` holding two databases, so the two nodes' `AutoMigrate` runs can
+  never meet in the same schema; the macOS host is not containerised, because Parallels Desktop is the product
+  under test there, and joins through the orchestrator like any other host. Each node reads exactly one file
+  from `developer/config`, and the compose file deliberately carries no `environment:` block for them: an
+  environment variable outranks the config file, so a key set in both would silently stop being editable where
+  a developer looks for it. Everything mutable lives in `developer/data`, ignored outright, its mount
+  directories created by `make dev-local-dirs` rather than committed — a placeholder file inside the Postgres
+  mount is `PGDATA` content, and Postgres refuses to initialise a non-empty one — with the host's own state
+  kept outside the repository under `$HOME/.prl-devops-dev` so a reset can
+  never delete a developer's VMs. `make dev-local-up` builds and starts it, `make dev-local-verify` proves it,
+  `make dev-host-build/run/register` bring the mac into it. Documented in
+  `docs/docs/devops/getting-started/local-testing-stack.md`.
+- feat: **a node can now serve catalog machines over HTTP from its own directory**, so a
+  host pulls from a peer the way it pulls from any object store — and so that path can be
+  tested without somebody's cloud account. `GET`, `HEAD` and `PUT` on
+  `/v1/catalog/local/{catalogId}/{version}/{architecture}/pack` and `/metadata`, backed by
+  the one directory `CATALOG_LOCAL_PATH` names and nothing else: the path a manifest row
+  carries is never consulted, a machine the catalog has no row for is not served, a
+  request from a key bound to no account is refused, and a machine that is tainted or
+  revoked stays out of service on the read path as well as the write one. Downloads
+  publish the checksum the catalog holds and a pull that does not match it is discarded;
+  uploads are bounded by `CATALOG_LOCAL_MAX_UPLOAD_MB` and land atomically. The matching
+  client is a second `local-storage` provider: `host=<key>:<secret>@<node>:<port>` talks
+  to these endpoints, `catalog_path=<folder>` reads the disk, and neither ever does the
+  other's job. Everything is behind `CATALOG_LOCAL_HTTP_ENABLED`, which defaults to off —
+  and off means the routes are not registered at all, not that they answer "no". Documented
+  in `docs/docs/devops/catalog/local-catalog.md`, with
+   `developer/pdfile/push-to-local.pdfile` as the working example of pushing a machine in from
+   `~/Parallels`.
+- fix: **a pull from a catalog node's HTTP endpoints no longer fails at its first file.** The pull
+  provider refuses to keep any download the node did not vouch for with an `X-Package-Checksum`, but the node
+  only published one for the pack — the metadata sidecar was served without it, and a sidecar cannot carry its
+  own checksum, so every pull died on `served <name>.meta without a checksum` before a byte of the image moved.
+  The node now hashes the sidecar it is about to send (it is capped at 1 MB) and advertises that, which
+  protects the transfer and leaves the pack checksum as the thing that vouches for the content.
+- fix: **two catalog creates running at once no longer fail each other on the cache-folder access test.**
+  The probe that runs before every create touched and then removed one shared file, so when two overlapped the
+  second `rm` found nothing to remove and the create failed with `Error removing test file in cache folder: ...
+  No such file or directory` — on a test that had passed. Each probe now uses a file name of its own.
+- fix: **a per-replica setting written with `?node=<machine-id>` now keeps its value.** The settings write
+  handlers read the body through a helper that parses the request as a form first, and a URL with a query string
+  counts as a form: the JSON body was never read, so the value arrived empty — `value "" ... is not an integer`
+  for a numeric key, and an empty identity stored for `ORCHESTRATOR_NODE_ID`, which then never renamed the
+  replica. The settings handlers now decode the JSON body directly.
+- feat: **the catalog's storage contracts are now testable without infrastructure**. A
+  conformance contract (`catalog/tester`) drives any provider through the promises a host
+  depends on — existence, size, published checksum, a pull that arrives byte-for-byte with
+  no partial file left behind, and a hostile path in the manifest row that must not decide
+  what gets served — and a catalog harness (`catalog/catalogtest`) stands up a node with a
+  catalog directory, an API key and an HTTP server inside a test. `prl-devops-service
+  test-providers catalog-providers` now exercises the local transports first and always:
+  the ones that need no credentials configured and therefore go unnoticed when they break.
+  The remote legs are unchanged and still run only when a `*_TEST_CONNECTION` is set.
+- feat: **placement is now visible and configurable where the rest of the node is
+  configured**. `GET /v1/config/hardware` on an orchestrator reports
+  `orchestrator_node_id` — the name this replica stamps on its reservations and on
+  the jobs it owns — and `machine_id`, the hardware id that addresses it. The
+  module list it returns now includes **`placement`** when capacity admission is
+  actually guarding dispatch, meaning the switch is on *and* the SQL data layer is
+  live: a replica on the legacy JSON data layer leaves it out with the switch on,
+  so the list describes behaviour rather than intention. It is reported and never
+  configured — it stays out of `ENABLED_MODULES`.
+- feat: **the placement and host-admission knobs are manageable through the
+  settings service**, alongside the rest of the configuration:
+  `PLACEMENT_RESERVATION_ENABLED`, `PLACEMENT_RESERVATION_TTL_MINUTES`,
+  `PLACEMENT_RECONCILE_INTERVAL_SECONDS`, `ORCHESTRATOR_NODE_ID` (orchestrator) and
+  `VM_CPU_ADMISSION_ENABLED`, `VM_CPU_OVERCOMMIT_RATIO` (host). A stored value
+  takes precedence over the environment, as it does everywhere else in that
+  service; the environment remains the fallback for anything never written. The
+  TTL and the sweep interval are read once when placement starts and are therefore
+  marked `requires_restart`, which the console uses to ask for one; the two gates
+  and the ratio apply without a restart. Catalogued defaults are taken from the
+  same constants the getters read, so the two cannot drift apart.
+- feat: **per-replica settings (`node:<machine-id>` scope)**, the prerequisite for
+  several orchestrator replicas sharing one database. Stored configuration lives in
+  that shared database, so a value that must differ per replica has to be keyed by
+  machine the way a host override is keyed by host; the layer wins over the shared
+  `orchestrator` scope for its own machine only, and host bundles are built from an
+  allow-list of host scopes so these rows can never be pushed to a host. Address it
+  with `?node=<machine-id>` on the orchestrator value endpoints. `ORCHESTRATOR_NODE_ID`
+  is accepted nowhere else — one shared identity row would be read by every replica
+  attached to the database and merge their ledgers and job ownership into one — and
+  two machines cannot claim the same identity: the write is refused and names the
+  machine that already holds it, because two replicas answering to one name would
+  sweep each other's running jobs at boot. Renaming a replica takes its rows with it
+  (`jobs.owner_node` and its capacity reservations), so nothing is left belonging to
+  a name that no longer exists, and deleting the override returns it to the name it
+  derives for itself. Guides: Settings → Per-replica values, Host Selection →
+  Configuring placement.
+
+- fix: **a fresh PostgreSQL install can now start**. Two defects, both invisible on
+  SQLite, both fatal on an empty PostgreSQL database. Legacy migration aborted with
+  `ON CONFLICT DO UPDATE command cannot affect row a second time` when the same
+  record was embedded under two parents (a VM stored inside two hosts): the batch
+  handed one statement two rows with the same primary key, which SQLite absorbed by
+  letting the later copy win — including its host assignment — and PostgreSQL
+  rejected outright. Duplicate keys within a batch are now collapsed, first copy
+  kept, with a warning naming what was dropped. And every load-order query asked
+  SQLite for `rowid`, which PostgreSQL does not have, so seeding the default
+  configuration failed (`column "rowid" does not exist`) and the process exited.
+  Load order now resolves per engine (`rowid` on SQLite, the primary key on
+  PostgreSQL) through one helper. Note what that trades: ids here are random, not
+  time-ordered, so PostgreSQL gets a stable order rather than insertion order —
+  lists may appear in a different order than on SQLite, and renaming a role or
+  claim moves it in the list instead of holding its place.
+
+- fix: **two concurrent VM creation requests targeting the same host are no
+  longer both accepted**. Placement previously decided from the host's cached
+  capacity snapshot and claimed nothing between that decision and the create
+  reaching the host, so simultaneous requests could each be told the same free
+  CPU count and both be admitted — over-committing the host and reporting a
+  negative `total_available` afterwards. The decision now consults what is
+  already promised (the orchestrator's reservation ledger and the host's own
+  reported pending, combined per dimension rather than summed), and the chosen
+  host is committed by an atomic per-host claim taken at dispatch time; a create
+  that no longer fits moves to the next candidate or is refused with the
+  shortage named (`CPU: required 6 logical CPUs, available 3`). Reservations are
+  released when the job running the create completes or fails, and reclaimed by a
+  reconciler otherwise. Requires the SQL data layer. Enforcement is on for
+  orchestrators, with `PLACEMENT_RESERVATION_ENABLED=false` as the documented
+  rollback; `PLACEMENT_RESERVATION_TTL_MINUTES` (default 120) bounds the lease and
+  `PLACEMENT_RECONCILE_INTERVAL_SECONDS` (default 30) the sweeper. Each replica
+  identifies itself with `ORCHESTRATOR_NODE_ID`, or with the machine's unique id —
+  the one telemetry reports as `hardware_id` — when that is unset, so containers
+  sharing a hostname still get distinct identities. A VM name that the owner
+  already uses — created or in flight — is now refused at placement instead of
+  failing on the host after the pack download. Hosts may enforce the same
+  arithmetic themselves with the opt-in `VM_CPU_ADMISSION_ENABLED` /
+  `VM_CPU_OVERCOMMIT_RATIO` (off by default) and then publish `pending_cpu` /
+  `pending_memory`, which the host resources endpoint reports alongside the
+  orchestrator's ledger. See Host Selection → What "available" means.
 - feat: **GORM-backed SQL data layer** — records now live in SQLite by
   default (`prl-devops.db`) or in a PostgreSQL server
   (`DB_TYPE`/`DB_PATH`/`DB_DSN`/`DB_AUTO_MIGRATE`, flat `db_*` config

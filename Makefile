@@ -41,6 +41,9 @@ help:
 	# make build
 	# make generate-swagger
 	# make generate-postman
+	# make dev-services-up / dev-services-down
+	# make dev-local-up / dev-local-verify / dev-local-logs / dev-local-down / dev-local-reset
+	# make dev-host-build / dev-host-run / dev-host-register DEV_HOST_TOKEN=...
 
 .PHONY: version
 version:
@@ -334,3 +337,203 @@ else
 	docker start $(PACKAGE_NAME)-linter --attach; \
 	fi
 endif
+
+
+# ---------------------------------------------------------------------------
+# Local testing stack — catalog node, orchestrator node and Postgres in
+# compose, plus the macOS host agent that joins them natively.
+#
+# Fixed ports, published to 127.0.0.1 only (this stack must not answer the
+# LAN):  5436 postgres | 5080 catalog | 5081 orchestrator | 5090 host agent
+#
+# Configuration lives in developer/config (one file per node, read through
+# --config), everything mutable in developer/data. Walkthrough:
+# docs/docs/devops/getting-started/local-testing-stack.md
+# ---------------------------------------------------------------------------
+
+DEV_SERVICES_COMPOSE ?= developer/docker-compose.dev.yml
+DEV_LOCAL_IMAGE ?= prl-devops-service:local
+DEV_LOCAL_CONFIG_DIR := developer/config
+DEV_LOCAL_KEYS_FILE := $(DEV_LOCAL_CONFIG_DIR)/keys/dev.keys
+DEV_LOCAL_DATA_DIR := developer/data
+DEV_CATALOG_PORT ?= 5080
+DEV_ORCHESTRATOR_PORT ?= 5081
+DEV_HOST_PORT ?= 5090
+DEV_HOST_NAME ?= mac-lab-1
+
+# Mutable state for the host agent lives outside the repository on purpose, so
+# `make dev-local-reset` can never delete a developer's VMs or catalog cache.
+DEV_HOST_STATE_DIR ?= $(HOME)/.prl-devops-dev
+
+# Map the developer's own architecture to GOARCH. Hard-coding amd64 would put
+# an Apple Silicon mac under emulation for the whole session.
+ifeq ($(OS),Windows_NT)
+	DEV_LOCAL_ARCH := amd64
+else
+	DEV_LOCAL_ARCH := $(if $(filter arm64 aarch64,$(shell uname -m)),arm64,amd64)
+endif
+DEV_LOCAL_BINARY := out/binaries/prl-devops-service-linux-$(DEV_LOCAL_ARCH)
+DEV_HOST_BINARY := out/binaries/$(PACKAGE_NAME)
+
+# The two values that must survive a restart. Without a stable JWT secret every
+# `up` logs everyone out; without a stable encryption key the catalog-manager
+# credentials stored in the orchestrator database stop being decryptable.
+# Committed key material is not an option, so this generates it once, unreadable
+# by anyone else, and never overwrites it.
+.PHONY: dev-local-keys
+dev-local-keys:
+	@if [ -f $(DEV_LOCAL_KEYS_FILE) ]; then \
+		echo "$(DEV_LOCAL_KEYS_FILE) exists, keeping it"; \
+	else \
+		umask 077; \
+		mkdir -p $(dir $(DEV_LOCAL_KEYS_FILE)) && \
+		{ \
+			echo "JWT_HMACS_SECRET=$$(openssl rand -base64 32 | tr -d '\n')"; \
+			echo "ENCRYPTION_PRIVATE_KEY=$$(openssl genrsa 2048 2>/dev/null | openssl base64 -A)"; \
+		} > $(DEV_LOCAL_KEYS_FILE) && \
+		chmod 600 $(DEV_LOCAL_KEYS_FILE) && \
+		echo "Generated $(DEV_LOCAL_KEYS_FILE)"; \
+	fi
+
+# Always recompiles: a silently stale binary is the fastest way to spend an
+# hour debugging a bug that was already fixed.
+.PHONY: dev-local-build
+dev-local-build:
+	@echo "Building $(DEV_LOCAL_IMAGE) (linux/$(DEV_LOCAL_ARCH), commit $(GIT_COMMIT))..."
+	@if [ ! -d out/binaries ]; then mkdir -p out/binaries; fi
+	@cd src && CGO_ENABLED=0 GOOS=linux GOARCH=$(DEV_LOCAL_ARCH) go build -ldflags="$(BASE_LDFLAGS) -X '$(VERSION_PKG).buildChannel=dev'" -o ../$(DEV_LOCAL_BINARY)
+	@docker build --build-arg BINARY=$(notdir $(DEV_LOCAL_BINARY)) -t $(DEV_LOCAL_IMAGE) -f developer/Dockerfile.dev .
+	@echo "Built $(DEV_LOCAL_IMAGE) from commit $(GIT_COMMIT)."
+
+# The two mount directories are created instead of committed. A placeholder file
+# inside the Postgres mount is precisely what makes its entrypoint refuse to
+# initialise the cluster ("Data directory ... is not empty!"), so nothing of ours
+# may live in there.
+.PHONY: dev-local-dirs
+dev-local-dirs:
+	@mkdir -p $(DEV_LOCAL_DATA_DIR)/postgres $(DEV_LOCAL_DATA_DIR)/catalog-machines
+
+# Compose's own dependency gate is not trusted for the bring-up: on a first boot
+# Postgres spends its startup in initdb and the initdb.d scripts, and a dependent
+# started against a still-initialising database reports
+# "dependency failed to start: container postgres is unhealthy" and never starts —
+# the second run worked only because the database had finished by then. So the
+# database comes up alone, is waited for explicitly, and only then do the app
+# nodes start, against a Postgres that is already serving.
+.PHONY: dev-local-up
+dev-local-up: dev-local-dirs dev-local-keys dev-local-build
+	@docker compose -f $(DEV_SERVICES_COMPOSE) up -d postgres
+	@printf 'Waiting for devops-postgres to report healthy'
+	@for i in $$(seq 1 60); do \
+		status=$$(docker inspect --format '{{.State.Health.Status}}' devops-postgres 2>/dev/null || echo starting); \
+		if [ "$$status" = "healthy" ]; then break; fi; \
+		printf '.'; \
+		sleep 2; \
+	done; \
+	echo ""; \
+	if [ "$$status" != "healthy" ]; then \
+		echo "FAIL: devops-postgres is $$status after 120s; last 40 log lines:"; \
+		docker logs --tail 40 devops-postgres 2>&1 | tail -n 40; \
+		exit 1; \
+	fi; \
+	echo "OK:   devops-postgres is healthy"
+	@docker compose -f $(DEV_SERVICES_COMPOSE) up -d --wait
+	@$(MAKE) --no-print-directory dev-local-ps
+
+.PHONY: dev-local-down
+dev-local-down:
+	@docker compose -f $(DEV_SERVICES_COMPOSE) down
+
+.PHONY: dev-local-ps
+dev-local-ps:
+	@docker compose -f $(DEV_SERVICES_COMPOSE) ps
+
+.PHONY: dev-local-logs
+dev-local-logs:
+	@docker compose -f $(DEV_SERVICES_COMPOSE) logs -f catalog orchestrator
+
+# Container health plus both unauthenticated health probes. Steps 5 to 7 of the
+# docs ladder need credentials and are deliberately not automated here.
+.PHONY: dev-local-verify
+dev-local-verify:
+	@echo "Verifying local testing stack..."
+	@for name in devops-postgres devops-catalog devops-orchestrator; do \
+		status=$$(docker inspect --format '{{.State.Health.Status}}' $$name 2>/dev/null || echo missing); \
+		if [ "$$status" != "healthy" ]; then \
+			echo "FAIL: $$name is $$status"; \
+			docker logs --tail 40 $$name 2>&1 | tail -n 40; \
+			exit 1; \
+		fi; \
+		echo "OK:   $$name is healthy"; \
+	done
+	@for port in $(DEV_CATALOG_PORT) $(DEV_ORCHESTRATOR_PORT); do \
+		response=$$(curl -fsS --max-time 5 http://127.0.0.1:$$port/api/health/probe 2>/dev/null); \
+		if [ -z "$$response" ]; then \
+			echo "FAIL: no answer on http://127.0.0.1:$$port/api/health/probe"; \
+			exit 1; \
+		fi; \
+		echo "OK:   127.0.0.1:$$port -> $$response"; \
+	done
+	@echo "Local testing stack is up."
+
+# Empties the data folder so the Postgres init scripts run again. The tracked
+# .gitignore inside it is what keeps a thousand Postgres files out of
+# `git status`, so it survives; the mount directories are recreated because
+# `find -delete` sweeps empty directories along with their contents.
+.PHONY: dev-local-reset
+dev-local-reset:
+	@docker compose -f $(DEV_SERVICES_COMPOSE) down
+	@find $(DEV_LOCAL_DATA_DIR) -mindepth 1 -depth \
+		-not -name '.gitignore' -delete
+	@$(MAKE) --no-print-directory dev-local-dirs
+	@echo "Emptied $(DEV_LOCAL_DATA_DIR); mount directories recreated."
+
+.PHONY: dev-services-up
+dev-services-up: dev-local-up
+
+.PHONY: dev-services-down
+dev-services-down: dev-local-down
+
+# The host runs natively because Parallels Desktop is the product under test
+# there — it cannot live in a container.
+.PHONY: dev-host-build
+dev-host-build:
+	@$(MAKE) --no-print-directory build
+
+.PHONY: dev-host-run
+dev-host-run:
+	@if [ ! -x $(DEV_HOST_BINARY) ]; then \
+		echo "$(DEV_HOST_BINARY) not found - run 'make dev-host-build' first."; exit 1; \
+	fi
+	@mkdir -p $(DEV_HOST_STATE_DIR)/db $(DEV_HOST_STATE_DIR)/cache $(DEV_HOST_STATE_DIR)/data
+	@DB_PATH=$(DEV_HOST_STATE_DIR)/db/prl-devops-host.db \
+		CATALOG_CACHE_FOLDER=$(DEV_HOST_STATE_DIR)/cache \
+		DATABASE_FOLDER=$(DEV_HOST_STATE_DIR)/data \
+		$(DEV_HOST_BINARY) api --config=$(CURDIR)/$(DEV_LOCAL_CONFIG_DIR)/host.yaml
+
+# Registering needs an enrollment token, which needs a root login — that is
+# stage 2's bootstrap, so until then this prints the exact calls instead of
+# making up credentials.
+.PHONY: dev-host-register
+dev-host-register:
+	@if [ ! -x $(DEV_HOST_BINARY) ]; then \
+		echo "$(DEV_HOST_BINARY) not found - run 'make dev-host-build' first."; exit 1; \
+	fi
+	@if [ -z "$(DEV_HOST_TOKEN)" ]; then \
+		echo "usage: make dev-host-register DEV_HOST_TOKEN=<enrollment-token> [DEV_HOST_NAME=$(DEV_HOST_NAME)]"; \
+		echo; \
+		echo "Mint a token against the local orchestrator:"; \
+		echo "  TOKEN=\$$(curl -fsS -X POST http://127.0.0.1:$(DEV_ORCHESTRATOR_PORT)/api/v1/auth/token \\"; \
+		echo "    -H 'Content-Type: application/json' \\"; \
+		echo "    -d '{\"username\":\"root\",\"password\":\"Dev0ps-Loca1-Dev0ps\"}' \\"; \
+		echo "    | sed -n 's/.*\"token\":\"\([^\"]*\)\".*/\1/p')"; \
+		echo "  curl -fsS -X POST http://127.0.0.1:$(DEV_ORCHESTRATOR_PORT)/api/v1/orchestrator/enrollment-token \\"; \
+		echo "    -H 'Content-Type: application/json' -H \"Authorization: Bearer \$$TOKEN\" \\"; \
+		echo "    -d '{\"host_name\":\"$(DEV_HOST_NAME)\",\"ttl_minutes\":60}'"; \
+		exit 1; \
+	fi
+	@$(DEV_HOST_BINARY) register-with-orchestrator \
+		--orchestrator-url=http://127.0.0.1:$(DEV_ORCHESTRATOR_PORT) \
+		--orchestrator-token=$(DEV_HOST_TOKEN) \
+		--host-name=$(DEV_HOST_NAME) \
+		--port=$(DEV_HOST_PORT)

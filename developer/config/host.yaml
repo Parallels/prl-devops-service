@@ -1,0 +1,36 @@
+# Local testing stack — macOS host agent (runs natively, not in compose).
+#
+# Booted by `make dev-host-run` as:
+#   out/binaries/prldevops api --config=<repo>/developer/config/host.yaml
+#
+# Parallels Desktop is the product here, so this node cannot be containerised:
+# it is the thing under test, not scaffolding. `host` and `cache` are
+# darwin-only modules — the same list in a Linux container is silently
+# stripped (src/config/modules.go).
+#
+# Mutable paths are NOT set here. The config file cannot expand `~`, and a
+# committed file cannot contain a developer's home directory, so `dev-host-run`
+# exports DB_PATH, CATALOG_CACHE_FOLDER and DATABASE_FOLDER as absolute paths
+# under $HOME/.prl-devops-dev. Keeping them outside the repository is what
+# makes `make dev-local-reset` safe: resetting the stack can never delete a
+# developer's VMs or a multi-gigabyte catalog cache.
+environment:
+  # reverse_proxy is left off deliberately — nothing in stage 1 pulls this
+  # node's cache over the proxy, and the module binds ports of its own.
+  # Add it here when a test needs it.
+  ENABLED_MODULES: "api,cors,host,cache"
+  API_PORT: "5090"
+  API_PREFIX: "/api"
+  LOG_LEVEL: "info"
+  TLS_ENABLED: "false"
+
+  # A host keeps its own local store; it does not share the orchestrator's
+  # database, and it is not the database placement tests care about.
+  DB_TYPE: "sqlite"
+
+  # Count only this node's resources, so a developer's own VMs are not
+  # attributed to the orchestrator pool during a placement run.
+  USE_ORCHESTRATOR_RESOURCES: "false"
+  DISABLE_URL_VALIDATION: "true"
+  URL_WHITELIST: "localhost,127.0.0.1"
+  ROOT_PASSWORD: "Dev0ps-Loca1-Dev0ps"

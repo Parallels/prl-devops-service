@@ -137,6 +137,8 @@ linters:
       - linters: [depguard]
         path: ^src/integration_test/ # #426 grandfather — shrink via removal issue
       - linters: [depguard]
+        path: ^src/jobs/ # #426 grandfather (tests seed the provider's JsonDatabase field) — shrink via removal issue
+      - linters: [depguard]
         path: ^src/orchestrator/ # #426 grandfather — shrink via removal issue
       - linters: [depguard]
         path: ^src/restapi/ # #426 grandfather — shrink via removal issue

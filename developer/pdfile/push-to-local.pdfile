@@ -1,0 +1,98 @@
+# Push a machine from this Mac into the catalog node of the local testing stack.
+#
+#   make dev-local-up                 # catalog node on 5080, orchestrator on 5081
+#   make dev-host-build               # the prldevops you are about to run
+#   prldevops push developer/pdfile/push-to-local.pdfile
+#
+# Run it from the repository root. What happens, in the order the push reports it:
+# the bundle under LOCAL_PATH is compressed here into <catalog_id>-<architecture>-
+# <version>.pdpack, the pack and its sidecar are uploaded to the catalog node over
+# its catalog/local endpoints, and the manifest is registered on that node — so the
+# machine is pullable by any host that is told about that catalog, including the host
+# agent on this same Mac.
+#
+# This file lives beside the stack's own config in developer/config, because the node it
+# pushes to is the one those files describe. The port, the root password and the
+# directory the pack lands in are all set there and only quoted here — change them there
+# and what is written below goes stale.
+#
+# ---------------------------------------------------------------------------
+# Three things to fill in before the first run.
+#
+#  1. LOCAL_PATH — the VM as it sits in the Parallels folder. Create it in Parallels
+#     Desktop (Control Center -> New -> Custom -> Other gives a machine with nothing
+#     on it, which is what this file is for) and then STOP it: pushing a running VM
+#     uploads a disk that is still being written to, and the pack is a picture of
+#     nothing in particular. `prlctl list --all` prints the .pvm path of every VM.
+#
+#  2. ARCHITECTURE — arm64 on Apple Silicon, x86_64 on Intel. This is the guest's
+#     architecture, not the machine's: it is what hosts match on when they ask for
+#     the machine, so getting it wrong means nobody asks for it.
+#
+#  3. AUTHENTICATE API_KEY — an API key of the catalog node, and specifically the
+#     "encoded" value the API hands back when the key is created. These endpoints
+#     answer to an API key and to nothing else: a username and password will get a
+#     401 no matter how many times they are retried. To mint one:
+#
+#       TOKEN=$(curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/token \
+#         -H 'Content-Type: application/json' \
+#         -d '{"username":"root","password":"Dev0ps-Loca1-Dev0ps"}' \
+#         | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+#
+#       curl -fsS -X POST http://127.0.0.1:5080/api/v1/auth/api_keys \
+#         -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+#         -d '{"name":"local-catalog","key":"local-catalog","secret":"pick-a-long-secret"}'
+#
+#     ... and take "encoded" from the answer. No user_id is needed: a key created
+#     without one is bound to whoever created it, which here is root, and root holds
+#     PUSH_CATALOG_MANIFEST_CLAIM and PULL_CATALOG_MANIFEST_CLAIM. A key bound to
+#     another account has to be granted them — reads and writes are gated apart, so a
+#     build host can be given one without the other.
+#
+# A PDFile that pushes carries a credential, so it is not a file to commit with a
+# real key in it. On a laptop against the local stack that key is worth nothing
+# outside this checkout, which is why this one is tracked and yours is not.
+# ---------------------------------------------------------------------------
+
+# Where the bytes go, and who to ask as.
+#
+# localhost and not 127.0.0.1, deliberately: a host addressed as 127.0.0.1 is taken
+# to be a machine that is its own catalog, and the manifest is then registered in
+# the local database instead of on the node. The bytes would land in the catalog
+# directory and no catalog would know about them — invisible weight, which is the
+# exact thing the upload order exists to prevent.
+TO localhost:5080
+INSECURE true
+AUTHENTICATE API_KEY <paste-the-"encoded"-value-here>
+
+# The catalog node's own directory, served over HTTP. No catalog_path: the node owns
+# that layout and takes no path from this side. A connection that names a directory
+# is answered by the provider that reads a directory, whatever else it carries.
+PROVIDER NAME local-storage
+
+# The machine, as Parallels keeps it.
+LOCAL_PATH /Users/<user>/Parallels/empty-vm.pvm
+
+# Its identity in the catalog. Pushing the same catalog id, version and architecture
+# again updates what is there, so re-pushing after changing the VM is the normal way
+# this file is used.
+CATALOG_ID empty-vm
+VERSION 1.0.0
+ARCHITECTURE arm64
+
+DESCRIPTION Empty Parallels VM, pushed from ~/Parallels for local catalog testing
+TAG local,empty
+
+# A .pdpack is what the endpoints serve: one file, checksummed, rather than a tree
+# of them.
+COMPRESS_PACK true
+COMPRESS_PACK_LEVEL balanced
+
+# To check it landed:
+#
+#   curl -fsS -H "X-Api-Key: <encoded>" http://127.0.0.1:5080/api/v1/catalog
+#   ls developer/data/catalog-machines/empty-vm/
+#
+# ... and to pull it back from this same Mac, the same identity with FROM instead of
+# TO, plus a name and a destination for the VM it becomes — see the pull example in
+# docs/docs/devops/catalog/pdfile.md.

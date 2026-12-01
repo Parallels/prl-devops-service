@@ -1030,7 +1030,7 @@ func decryptCatalogManagerSecret(value string) string {
 		return value
 	}
 
-	decrypted, err := security.DecryptString(cfg.EncryptionPrivateKey(), []byte(value))
+	decrypted, err := security.DecryptStringFromText(cfg.EncryptionPrivateKey(), value)
 	if err != nil {
 		return value
 	}

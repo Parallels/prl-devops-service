@@ -308,9 +308,14 @@ func (s *CatalogManifestService) Pull(r *models.PullCatalogManifestRequest) *mod
 	for _, rs := range s.remoteServices {
 		check, checkErr := rs.Check(s.ctx, manifest.Provider.String())
 		if checkErr != nil {
-			s.ns.NotifyErrorf("Error checking remote service %v: %v", rs.Name(), checkErr)
-			response.AddError(checkErr)
-			break
+			// Log and keep going. One provider refusing to parse a connection
+			// string is not the caller's failure — the loop's question is whether
+			// any provider will take this manifest, and breaking here turned a
+			// single unhappy provider into a hard stop for every pull, including
+			// the ones a later provider would have served. "No provider matched"
+			// stays the only user-visible failure.
+			s.ctx.LogWarnf("Skipping remote service %v: %v", rs.Name(), checkErr)
+			continue
 		}
 
 		if !check {
@@ -319,6 +324,14 @@ func (s *CatalogManifestService) Pull(r *models.PullCatalogManifestRequest) *mod
 
 		s.ns.NotifyJobMessage(r.JobId, "Found remote service %v", rs.Name())
 		rs.SetJobId(r.JobId)
+
+		// Providers that reach another machine address an artifact by the identity of
+		// the machine it belongs to, not by the path in this row: manifest.Path is
+		// operator-editable data, and handing it to a remote node as the directory to
+		// read would make the row a directory-traversal primitive. Providers that do
+		// not care ignore the call.
+		common.SetCatalogIdentity(rs, manifest.CatalogId, manifest.Version, manifest.Architecture)
+
 		foundProvider = true
 		r.LocalMachineFolder = fmt.Sprintf("%s.%s", filepath.Join(r.Path, r.MachineName), manifest.Type)
 

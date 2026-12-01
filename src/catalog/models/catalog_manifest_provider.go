@@ -1,6 +1,7 @@
 package models
 
 import (
+	"sort"
 	"strings"
 )
 
@@ -14,29 +15,93 @@ type CatalogManifestProvider struct {
 	Meta     map[string]string `json:"meta"`
 }
 
+// String renders the connection string in the shape Parse consumes, which is the
+// shape every provider's Check() is handed (catalog/pull.go). Each field is
+// emitted only when it carries a value: the guards here used to be inverted, so
+// the string a provider was asked to recognise contained the provider name and
+// the Meta map and nothing else — no host, no credentials. A provider that needs
+// its host to decide whether it can serve a manifest could never see it, and a
+// credential-bearing connection looked like a bare provider name to every Check()
+// in the loop.
+//
+// The result contains credentials. For a log line use SafeString.
 func (m *CatalogManifestProvider) String() string {
+	return m.serialize(false)
+}
+
+// SafeString is String with credential values masked, for the places that log a
+// connection string while explaining why something failed. The shape stays
+// readable — provider, host, port, which keys were set — only the secrets become
+// opaque, which is what makes it usable in a support ticket.
+func (m *CatalogManifestProvider) SafeString() string {
+	return m.serialize(true)
+}
+
+func (m *CatalogManifestProvider) serialize(redact bool) string {
 	r := "provider=" + m.Type
-	if m.Host == "" {
-		r += ";host=" + m.Host
-	}
-	if m.Port == "" {
-		r += ";port=" + m.Port
-	}
-	if m.Username == "" {
-		r += ";user=" + m.Username
-	}
-	if m.Password == "" {
-		r += ";password=" + m.Password
-	}
-	if m.ApiKey == "" {
-		r += ";api_key=" + m.ApiKey
+	r += connectionField("host", m.Host, false, redact)
+	r += connectionField("port", m.Port, false, redact)
+	r += connectionField("user", m.Username, false, redact)
+	r += connectionField("password", m.Password, true, redact)
+	r += connectionField("api_key", m.ApiKey, true, redact)
+
+	// Sorted so two calls on the same value agree: providers compare, match and
+	// log these strings, and a map order that varies between calls makes both a
+	// Check() and a log diff needlessly unpredictable.
+	keys := make([]string, 0, len(m.Meta))
+	for key := range m.Meta {
+		keys = append(keys, key)
 	}
 
-	for k, v := range m.Meta {
-		r += ";" + k + "=" + v
+	sort.Strings(keys)
+
+	for _, key := range keys {
+		if m.Meta[key] == "" {
+			continue
+		}
+
+		r += ";" + key + "=" + maskSecret(m.Meta[key], redact && isSecretMetaKey(key))
 	}
 
 	return strings.TrimRight(r, ";")
+}
+
+func connectionField(key, value string, secret, redact bool) string {
+	if value == "" {
+		return ""
+	}
+
+	return ";" + key + "=" + maskSecret(value, redact && secret)
+}
+
+// secretMetaKeyParts mark a Meta entry whose value is a credential. The first-class
+// fields above only cover password and api_key; the cloud providers keep their real
+// secrets in Meta, so a mask that stopped at the struct fields would print an S3
+// secret key verbatim.
+var secretMetaKeyParts = []string{
+	"key", "secret", "password", "token", "credential", "signature", "sas",
+}
+
+func isSecretMetaKey(key string) bool {
+	normalized := strings.ToLower(key)
+	for _, part := range secretMetaKeyParts {
+		if strings.Contains(normalized, part) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// maskSecret replaces the whole value rather than all but a prefix: how much of a
+// credential is visible is itself a leak, and "which of my keys is set" is the
+// only thing a log line needs to answer.
+func maskSecret(value string, redact bool) string {
+	if !redact {
+		return value
+	}
+
+	return "***"
 }
 
 func (m *CatalogManifestProvider) GetMeta(key string) string {

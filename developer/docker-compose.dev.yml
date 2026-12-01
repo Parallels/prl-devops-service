@@ -1,0 +1,117 @@
+# Local testing stack — the service itself, running where a developer can
+# point a test at it.
+#
+# This is not the production topology and it is not a set of third-party
+# dependencies. It brings up the two node types that need each other — a
+# catalog node serving machine packs from a directory over HTTP, and an
+# orchestrator node that indexes catalogs and needs hosts to choose between —
+# on fixed ports, against one Postgres, so a feature that spans nodes
+# (placement reservations, catalog pull, host registration) can be exercised
+# on a laptop instead of in a deployment.
+#
+# The macOS host agent is NOT in this file: Parallels Desktop is the product
+# under test there, so it runs natively (`make dev-host-build` and
+# `make dev-host-run`) and joins this stack through the orchestrator.
+#
+# Usage:
+#   make dev-local-up       # keys, build the image, start everything, wait healthy
+#   make dev-local-verify   # containers healthy + both health probes answering
+#   make dev-local-logs     # follow catalog and orchestrator
+#   make dev-local-down     # stop, keeping developer/data
+#   make dev-local-reset    # stop and empty developer/data (init scripts re-run)
+#
+# Configuration:
+#   Each node reads ONE config file from ./config, named on its command line.
+#   Compose deliberately carries no `environment:` block for the app services:
+#   environment variables outrank the config file (src/config/main.go,
+#   GetKey), so a key set in both would silently win and the config folder
+#   would stop being the answer to "how is this node configured". Postgres is
+#   the exception — it has no config file, so its bootstrap lives here.
+#
+#   The two values that must not rotate across restarts (JWT_HMACS_SECRET and
+#   ENCRYPTION_PRIVATE_KEY) are generated once by `make dev-local-keys` into
+#   ./config/keys/dev.keys, which is gitignored. Compose fails to start without
+#   that file, and that failure is the point: a rotating JWT secret logs
+#   everyone out on every restart, and a rotating encryption key makes
+#   previously registered catalog-manager credentials unreadable.
+#
+# Ports (published to 127.0.0.1 only — this stack must not answer the LAN):
+#   5436  postgres      devops/devops, databases devops_catalog + devops_orchestrator
+#   5080  catalog       http://127.0.0.1:5080/api
+#   5081  orchestrator  http://127.0.0.1:5081/api
+#   5090  host agent    native on the mac, not published here
+#
+# These credentials are for local development only. Never reuse them.
+name: devops-local
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: devops-postgres
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:5436:5432'
+    environment:
+      POSTGRES_DB: devops
+      POSTGRES_USER: devops
+      POSTGRES_PASSWORD: devops
+    volumes:
+      # `:delegated` lets Docker Desktop skip aggressive host-side sync for a
+      # data directory the container owns outright.
+      - ./data/postgres:/var/lib/postgresql/data:delegated
+      # Runs only while data/postgres is empty — edit it after the first boot
+      # and nothing happens until `make dev-local-reset`.
+      - ./config/postgres-initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U devops -d devops_catalog']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      # A first boot runs initdb and the initdb.d scripts before anything listens
+      # on 5432, so the early probes are expected to fail; without this window
+      # they burn retries and the service can be declared unhealthy while it is
+      # still legitimately initialising.
+      start_period: 30s
+
+  catalog:
+    image: prl-devops-service:local
+    container_name: devops-catalog
+    command: ['api', '--config=/etc/devops/catalog.yaml']
+    ports:
+      - '127.0.0.1:5080:5080'
+    volumes:
+      - ./config:/etc/devops:ro
+      # Must match CATALOG_LOCAL_PATH in config/catalog.yaml. The endpoints are
+      # not registered at all when the path is missing, relative, or unusable,
+      # so a drift here shows up as a log line at boot, not as a 404 later.
+      - ./data/catalog-machines:/var/lib/devops/catalog-machines
+    env_file:
+      - ./config/keys/dev.keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:5080/api/health/probe']
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+
+  orchestrator:
+    image: prl-devops-service:local
+    container_name: devops-orchestrator
+    command: ['api', '--config=/etc/devops/orchestrator.yaml']
+    ports:
+      - '127.0.0.1:5081:5081'
+    volumes:
+      - ./config:/etc/devops:ro
+    env_file:
+      - ./config/keys/dev.keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:5081/api/health/probe']
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s

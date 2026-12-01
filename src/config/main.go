@@ -12,6 +12,7 @@ import (
 	"github.com/Parallels/prl-devops-service/basecontext"
 	"github.com/Parallels/prl-devops-service/common"
 	"github.com/Parallels/prl-devops-service/constants"
+	"github.com/Parallels/prl-devops-service/helpers"
 
 	"gopkg.in/yaml.v3"
 
@@ -104,6 +105,8 @@ func New(ctx basecontext.ApiContext) *Config {
 		config:     ConfigFile{},
 	}
 
+	helpers.SetSettingResolver(globalConfig.GetKey)
+	helpers.SetLocalSettingResolver(globalConfig.GetLocalKey)
 	globalConfig.LogLevel(false)
 	return globalConfig
 }
@@ -320,6 +323,18 @@ func (c *Config) GetKey(key string) string {
 		}
 	}
 
+	return value
+}
+
+// GetLocalKey resolves a machine-local setting: config file, then CLI flag,
+// then environment. It deliberately skips the database-backed override layer
+// GetKey applies, for knobs that must never be shared across replicas (for
+// example the node identity) or that are needed before the database is open.
+func (c *Config) GetLocalKey(key string) string {
+	value, _ := c.ConfigFileValue(key)
+	if envValue, exists := os.LookupEnv(key); exists {
+		value = envValue
+	}
 	return value
 }
 

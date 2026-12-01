@@ -21,6 +21,7 @@ This is the designated storage location for all large files. The service can hav
 * [Azure Blob Storage](https://azure.microsoft.com/en-us/services/storage/blobs/)
 * [Jfrog Artifactory](https://jfrog.com/artifactory/)
 * [MinIO](https://min.io/)
+* A local directory, or the same directory served over HTTP by another node (`local-storage`)
 
 ## Connection String
 
@@ -51,6 +52,25 @@ provider=artifactory;url=<artifactory_url_without_artifact>;repo=<repo_name>;acc
 ```bash
 provider=minio;bucket=<bucket-name>;endpoint=<minio-endpoint>;access_key=<minio-access-key>;secret_key=<minio-secret-key>
 ```
+
+### Local storage
+
+A directory on the machine running the service, or the same directory served over HTTP by
+another node. The two are written the same way and told apart by which half of the
+connection is filled in:
+
+```bash
+provider=local-storage;catalog_path=<folder-with-the-packs>
+```
+
+```bash
+provider=local-storage;host=<key-name>:<secret>@<node-host>:<port>
+```
+
+The HTTP half has to be switched on at the node that serves it, and is off by default. See
+[Serving catalog machines over HTTP]({{ site.url }}{{ site.baseurl }}/docs/devops/catalog/local-catalog/)
+for what it takes to enable it, which claims a key needs, and what it deliberately does
+not do.
 
 # Catalog Manifest and Versions
 

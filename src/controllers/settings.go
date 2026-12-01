@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"html"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -43,7 +44,6 @@ import (
 	"github.com/Parallels/prl-devops-service/serviceprovider"
 	"github.com/Parallels/prl-devops-service/settings"
 
-	"github.com/cjlapao/common-go/helper/http_helper"
 	"github.com/gorilla/mux"
 )
 
@@ -354,7 +354,7 @@ func SetLocalSettingValueHandler() restapi.ControllerHandler {
 		}
 
 		var request models.SettingValueRequest
-		if err := http_helper.MapRequestBody(r, &request); err != nil {
+		if err := decodeSettingsBody(r, &request); err != nil {
 			diag.AddError(strconv.Itoa(http.StatusBadRequest), "invalid request body: "+err.Error(), "")
 			ReturnApiErrorWithDiagnostics(ctx, w, models.NewDiagnosticsWithCode(diag, http.StatusBadRequest))
 			return
@@ -440,9 +440,35 @@ func storedLocalValue(svc *settings.Service, key string) string {
 
 // scopedSettingWrite maps the body, applies the write at the given scope and
 // echoes the normalized row. Shared by the hosts-global and per-host routes.
+// maxSettingsBodyBytes bounds a settings request body. A value is capped far below this
+// (maxSettingValueBytes in the settings package); the margin is JSON framing.
+const maxSettingsBodyBytes = 64 * 1024
+
+// decodeSettingsBody reads the JSON body of a settings request and nothing else.
+//
+// It exists because http_helper.MapRequestBody calls ParseForm first, and ParseForm folds
+// the URL query string into request.Form. A request addressed with ?node=<machine-id> then
+// looked like a form post, the mapper took its form branch, and the JSON body was never
+// read: the value arrived as "" and was stored (or refused) as an empty override. Settings
+// requests are JSON by contract, so the query string has no business in the body.
+func decodeSettingsBody(r *http.Request, dest interface{}) error {
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxSettingsBodyBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(body) > maxSettingsBodyBytes {
+		return stderrors.New("body is too large")
+	}
+	if strings.TrimSpace(string(body)) == "" {
+		return stderrors.New("body is empty")
+	}
+
+	return json.Unmarshal(body, dest)
+}
+
 func scopedSettingWrite(ctx basecontext.ApiContext, w http.ResponseWriter, r *http.Request, diag *errors.Diagnostics, svc *settings.Service, scope, key string) {
 	var request models.SettingValueRequest
-	if err := http_helper.MapRequestBody(r, &request); err != nil {
+	if err := decodeSettingsBody(r, &request); err != nil {
 		diag.AddError(strconv.Itoa(http.StatusBadRequest), "invalid request body: "+err.Error(), "")
 		ReturnApiErrorWithDiagnostics(ctx, w, models.NewDiagnosticsWithCode(diag, http.StatusBadRequest))
 		return
@@ -473,11 +499,12 @@ func scopedSettingDelete(ctx basecontext.ApiContext, w http.ResponseWriter, diag
 }
 
 // @Summary		Sets a setting on the orchestrator node
-// @Description	The orchestrator's own values — scope=orchestrator, the layer that wins over its local layer and shadows env/file/default for the orchestrator process. Applied live, no restart. Body: {"value":"..."}
+// @Description	The orchestrator's own values — scope=orchestrator, the layer that wins over its local layer and shadows env/file/default for the orchestrator process. Applied live, no restart. Pass ?node=<machine-id> to address one replica's own layer instead (scope node:<machine-id>, the machine_id reported by /v1/config/hardware) — required for ORCHESTRATOR_NODE_ID, which is refused in the shared scope because every replica attached to this database would otherwise read the same identity. Body: {"value":"..."}
 // @Tags			Settings
 // @Accept			json
 // @Produce		json
 // @Param			key		path		string						true	"Catalogued setting key"
+// @Param			node	query		string						false	"Machine id of the replica to address (its own layer); defaults to the shared orchestrator layer"
 // @Param			value	body		models.SettingValueRequest	true	"Override value"
 // @Success		200		{object}	models.SettingValueResponse
 // @Failure		400		{object}	models.ApiErrorDiagnosticsResponse
@@ -496,15 +523,16 @@ func SetOrchestratorSettingValueHandler() restapi.ControllerHandler {
 		if !ok {
 			return
 		}
-		scopedSettingWrite(ctx, w, r, diag, svc, data_models.SettingScopeOrchestrator, key)
+		scopedSettingWrite(ctx, w, r, diag, svc, orchestratorWriteScope(r), key)
 	}
 }
 
 // @Summary		Removes a setting from the orchestrator node
-// @Description	Drops the orchestrator's own override (env, config file or catalog default take over again).
+// @Description	Drops the orchestrator's own override (env, config file or catalog default take over again). Accepts the same ?node=<machine-id> addressing as the write.
 // @Tags			Settings
 // @Produce		json
 // @Param			key	path	string	true	"Catalogued setting key"
+// @Param			node	query	string	false	"Machine id of the replica to address (its own layer); defaults to the shared orchestrator layer"
 // @Success		202
 // @Failure		401	{object}	models.ApiErrorDiagnosticsResponse
 // @Failure		404	{object}	models.ApiErrorDiagnosticsResponse
@@ -522,8 +550,24 @@ func DeleteOrchestratorSettingValueHandler() restapi.ControllerHandler {
 		if !ok {
 			return
 		}
-		scopedSettingDelete(ctx, w, diag, svc, data_models.SettingScopeOrchestrator, key)
+		scopedSettingDelete(ctx, w, diag, svc, orchestratorWriteScope(r), key)
 	}
+}
+
+// orchestratorWriteScope resolves the layer the orchestrator value endpoints
+// address. Without ?node= they behave exactly as before — the shared
+// "orchestrator" layer. With it they address one replica's own layer, keyed by
+// the machine id of the hardware that replica runs on.
+//
+// The per-replica layer is not a shortcut for "the other orchestrator": it exists
+// because setting values live in the database the replicas share, so a per-replica
+// key has to be addressed by machine or all replicas end up configured alike.
+func orchestratorWriteScope(r *http.Request) string {
+	if machine := strings.TrimSpace(r.URL.Query().Get("node")); machine != "" {
+		return data_models.NodeSettingScope(machine)
+	}
+
+	return data_models.SettingScopeOrchestrator
 }
 
 // @Summary		Sets a hosts-global setting
@@ -733,7 +777,7 @@ func SyncSettingsHandler() restapi.ControllerHandler {
 		}
 
 		var request models.SettingsSyncTargetRequest
-		if err := http_helper.MapRequestBody(r, &request); err != nil {
+		if err := decodeSettingsBody(r, &request); err != nil {
 			diag.AddError(strconv.Itoa(http.StatusBadRequest), "invalid request body: "+err.Error(), "")
 			ReturnApiErrorWithDiagnostics(ctx, w, models.NewDiagnosticsWithCode(diag, http.StatusBadRequest))
 			return
