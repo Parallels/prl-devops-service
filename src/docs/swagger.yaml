@@ -10658,6 +10658,643 @@ paths:
       summary: Connect or disconnect a virtual machine device
       tags:
       - Machines
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices:
+    get:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List virtual machine devices on a host (orchestrator)
+      tags:
+      - Orchestrator
+    post:
+      consumes:
+      - application/json
+      description: Forwards to the named host; the host's 201 body is returned unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}:
+    delete:
+      description: Forwards to the named host; image modes and the snapshot_in_use
+        refusal behave exactly as on the host.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+    get:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+    patch:
+      consumes:
+      - application/json
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/connect:
+    post:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect:
+    post:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices:
+    get:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List virtual machine devices (orchestrator)
+      tags:
+      - Orchestrator
+    post:
+      consumes:
+      - application/json
+      description: Forwards to the VM's host; the host's 201 body is returned unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}:
+    delete:
+      description: Forwards to the VM's host; image modes and the snapshot_in_use
+        refusal behave exactly as on the host.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+    get:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+    patch:
+      consumes:
+      - application/json
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}/connect:
+    post:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}/disconnect:
+    post:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
 securityDefinitions:
   ApiKeyAuth:
     description: Type the api key in the input below.

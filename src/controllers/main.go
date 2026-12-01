@@ -78,8 +78,11 @@ func RegisterV2Handlers(ctx basecontext.ApiContext) error {
 	if config.Get().IsModuleEnabled(constants.HOST_MODE) {
 		registerVirtualMachineDevicesV2Handlers(ctx, version)
 	}
-	// Orchestrator mirrors (/v2/orchestrator/...) are added with the
-	// orchestrator forwarding card.
+	if config.Get().IsOrchestrator() {
+		// Orchestrator mirrors (/v2/orchestrator/...) forward to the host's
+		// v2 route and return its answer unchanged.
+		registerOrchestratorDevicesV2Handlers(ctx, version)
+	}
 
 	return nil
 }
