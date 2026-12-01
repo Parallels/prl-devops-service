@@ -2290,6 +2290,19 @@ func (s *ParallelsService) SetVmDeviceOperation(ctx basecontext.ApiContext, vm *
 	case "set":
 		cmd.Args = append(cmd.Args, "--device-set", op.Value)
 		cmd.Args = append(cmd.Args, op.GetCmdArgs()...)
+	case "remove":
+		// Never op.GetCmdArgs() here: remove is built from the strict
+		// allow-list in vm_devices_v1.go so no unrelated prlctl flag can ride
+		// along. Options are free-form passthrough and mean nothing for a
+		// removal — reject them outright.
+		if len(op.Options) > 0 {
+			return errors.NewWithCode("options are not allowed on device remove", 400)
+		}
+		delArgs, err := buildV1DeviceDelArgs(op.Value, op.Flags)
+		if err != nil {
+			return err
+		}
+		cmd.Args = append(cmd.Args, delArgs...)
 	case "connect":
 		cmd.Args = append(cmd.Args, "--device-connect", op.Value)
 	case "disconnect":
