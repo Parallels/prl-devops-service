@@ -40,6 +40,12 @@ func MapDtoVirtualMachineHardwareFromApi(m models.Hardware) data_models.VirtualM
 			mapped.Sounds[key] = MapDtoVirtualMachineSoundFromApi(device)
 		}
 	}
+	if len(m.Serials) > 0 {
+		mapped.Serials = make(map[string]data_models.VirtualMachineSerial, len(m.Serials))
+		for key, device := range m.Serials {
+			mapped.Serials[key] = MapDtoVirtualMachineSerialFromApi(device)
+		}
+	}
 	if len(m.Fdds) > 0 {
 		mapped.Fdds = make(map[string]data_models.VirtualMachineFdd, len(m.Fdds))
 		for key, device := range m.Fdds {
@@ -89,6 +95,12 @@ func MapDtoVirtualMachineHardwareToApi(m data_models.VirtualMachineHardware) mod
 		mapped.Sounds = make(map[string]models.Sound, len(m.Sounds))
 		for key, device := range m.Sounds {
 			mapped.Sounds[key] = MapDtoVirtualMachineSoundToApi(device)
+		}
+	}
+	if len(m.Serials) > 0 {
+		mapped.Serials = make(map[string]models.SerialPort, len(m.Serials))
+		for key, device := range m.Serials {
+			mapped.Serials[key] = MapDtoVirtualMachineSerialToApi(device)
 		}
 	}
 	if len(m.Fdds) > 0 {
