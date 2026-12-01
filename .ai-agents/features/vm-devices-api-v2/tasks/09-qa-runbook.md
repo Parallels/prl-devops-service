@@ -7,6 +7,29 @@ Setup: host module enabled, a throwaway VM `qa-1` (clone of a small VM), a secon
 
 Record results in this file (command, status, body, what `prlctl list -i --json` showed). Every row is pass/fail.
 
+## How to run (prepared 2026-12-01)
+
+The rows below are automated by **`scripts/qa-vm-devices.sh`** — it curls every row, prints `PASS/FAIL` (status + slug checked) or `CHECK` (needs eyes) with the response body, and ends with a summary. Record each printed line into the tables here.
+
+**Setup (once):**
+
+1. Parallels Desktop + the **host module** running natively on this Mac (dev config: `developer/config/host.yaml`, API on `http://127.0.0.1:5090/api`). For orchestrator rows also `make dev-local-up` (orchestrator on `http://127.0.0.1:5081/api`) and register the Mac host there.
+2. Two throwaway clones: `qa-1` (kept stopped at start) and `qa-2`. **Never a real VM.**
+3. An ISO on the host: `export ISO=/path/to/tools.iso`.
+4. A token with `LIST_VM`+`UPDATE_VM` claims: `export TOKEN=<token>` (e.g. from `POST http://127.0.0.1:5090/api/v1/auth/token`).
+
+**Run:**
+
+```bash
+scripts/qa-vm-devices.sh                      # Stopped-VM + Running-VM rows (prompts before destructive steps)
+TOKEN=... ISO=... HOST_ID=<registered host name> \
+  scripts/qa-vm-devices.sh --orchestrator     # Orchestrator rows, both families, against the running qa-1
+```
+
+The script stops at `CHECK` lines needing observation (`.pvm` filesystem state, guest visibility) — record those by hand. The prompts guard the destructive rows (snapshot precondition, `hdd0` round trip, VM start).
+
+**Documentation checks (D1–D4) — already-assisted state at handoff:** D1.2/D1.4 were verified at handoff against the committed generated files (`machines/index.md` + `orchestrator/index.md` list all `/v2` device routes; the Postman collection contains the 14 device requests; the reference pages were regenerated with `scripts/generate-postman.sh` + `go run src/api_documentation/api_generate.go`). The generator output additionally carries pre-existing un-generated swagger entries (the catalog HTTP routes from #626/#627 were never regenerated into `restapi/reference/` — the whole committed set is consistent with the current swagger now). **`make build-docs` / `make serve-docs` need the Ruby/Jekyll toolchain (`cd docs && bundle install`), which is not installed on this machine** — D2 runs wherever the docs site is built. D1.1 (`make generate-all-docs`) additionally runs `swag fmt` across all annotations; if it churns unrelated files, re-generate with `../out/tools/swag init -g main.go` alone from `src/` instead (that is how the committed swagger was produced).
+
 ## Stopped VM
 
 | # | Request | Expect |
