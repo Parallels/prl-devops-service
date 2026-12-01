@@ -64,6 +64,10 @@ func pgScenarios() []testutil.Scenario {
 			require.NoError(t, err)
 			assert.Equal(t, "pguser", got.Username)
 			got.Name = "PG2"
+			// UpdateUser re-hashes any non-empty Password (legacy parity), and
+			// the stored value is already a bcrypt hash, so leave it empty to
+			// keep the existing password.
+			got.Password = ""
 			require.NoError(t, db.UpdateUser(ctx, *got))
 			again, err := db.GetUser(ctx, u.ID)
 			require.NoError(t, err)
