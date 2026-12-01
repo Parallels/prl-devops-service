@@ -104,3 +104,10 @@ Choosing a device name · batch changes in one request · physical host disk pas
 - The support matrix agrees with the API behaviour measured in card 09 — verified in its **Documentation verification** section D1–D4 (**update the matrix if QA disagrees**).
 - `make generate-all-docs` diff is only the new v2 entries; CHANGELOG entry present.
 - No `{{` / `{%` in any new page.
+
+### Findings (card 08, 2026-12-01 handoff)
+
+- The 7 pages + menu entry are written; the only `{{` in the section is the `{{ site.url }}{{ site.baseurl }}` token copied verbatim from `snapshots/index.md`.
+- Generated reference: swagger was produced with `out/tools/swag init -g main.go` alone (Makefile's `generate-swagger` additionally runs `swag fmt`, which churns every annotation file); Postman and `restapi/reference/**` via `scripts/generate-postman.sh` + `go run src/api_documentation/api_generate.go`. The generator's output also carries **pre-existing** drift — the catalog HTTP routes from #626/#627 had never been regenerated into `restapi/reference/**` — so pages outside machines/orchestrator changed too. The committed set is now consistent with `src/docs/swagger.json`; that is generator output, not hand-editing.
+- `make build-docs`/`serve-docs` could not run here (no Ruby/Jekyll toolchain on this machine): D2 (render, menu, links) rides with the card-09 human QA, alongside D3/D4.
+- O11 (accepted default, recorded in plan): image paths are canonicalised + extension-allow-listed with **no root restriction**, documented as such in `behavior-and-limits.md` §Image paths.

@@ -85,4 +85,20 @@
       link: /docs/devops/snapshots/delete/
     - name: Revert Snapshot
       link: /docs/devops/snapshots/revert/
+- label: VM Devices
+  items:
+    - name: Managing VM Devices
+      link: /docs/devops/vm-devices/
+    - name: List Devices
+      link: /docs/devops/vm-devices/list/
+    - name: Add Device
+      link: /docs/devops/vm-devices/add/
+    - name: Modify Device
+      link: /docs/devops/vm-devices/modify/
+    - name: Remove Device
+      link: /docs/devops/vm-devices/remove/
+    - name: Connect and Disconnect
+      link: /docs/devops/vm-devices/connect/
+    - name: Behaviour and Limits
+      link: /docs/devops/vm-devices/behavior-and-limits/
 
