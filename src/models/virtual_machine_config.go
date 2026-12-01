@@ -141,6 +141,7 @@ func (r *VirtualMachineConfigRequestOperation) Validate() error {
 		if r.Operation != "add" &&
 			r.Operation != "remove" &&
 			r.Operation != "set" &&
+			r.Operation != "connect" &&
 			r.Operation != "disconnect" {
 			return errors.ErrConfigOperationNotSupported(r.Group, r.Operation)
 		}

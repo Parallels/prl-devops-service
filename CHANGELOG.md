@@ -152,6 +152,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - deprecated: **legacy JSON data layer (`src/data` engine + `JsonDatabase`)** is deprecated and scheduled for removal in v1.3.0 (#426, feature #417). Default storage is now GORM-backed: SQLite (`DB_TYPE=sqlite`, file `prl-devops.db`) or PostgreSQL (`DB_TYPE=postgres` + `DB_DSN`). Existing `data.json` files are migrated automatically on first start (#424) and become frozen source-of-past. `DB_TYPE=legacy` remains available until v1.3.0 as a documented escape hatch; using it logs a deprecation warning at startup. See the configuration & upgrade guides (#427 docs) for details.
 
+- fix: **`device/remove` on `PUT /v1/machines/{id}/set` no longer fails with `invalid operation remove`.** Request validation always accepted it and `SetVmDeviceOperation` never had the case, so the operation was unreachable (the reported blocker for detaching a disk). `op.Value` names the device (`hdd1`, `net1`, `cdrom1`, `usb`, …) and the request `flags` select the image mode — `detach-only` (default, image kept), `destroy-image`, `destroy-image-force`; any other flag, a second image flag or any `options` is a 400, and the argv is built from that allow-list only, never from the free-form passthrough, so no unrelated prlctl flag can ride along. `device/connect` is also accepted by validation now — it was already handled and rejected by validation alone. Only requests that answered an error before behave differently.
+
 ## [1.1.9] - 2026-11-12
 
 - fix: ensure archive entry names are relative and handle leading separators
