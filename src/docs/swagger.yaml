@@ -1990,6 +1990,17 @@ definitions:
       user:
         type: string
     type: object
+  models.RemovedDevice:
+    properties:
+      image:
+        type: string
+      image_deleted:
+        type: boolean
+      name:
+        type: string
+      type:
+        type: string
+    type: object
   models.RenameVirtualMachineRequest:
     properties:
       current_name:
@@ -2914,6 +2925,218 @@ definitions:
       error:
         type: string
       path:
+        type: string
+    type: object
+  models.VmDevice:
+    properties:
+      adapter_type:
+        description: net (read back as `card`)
+        type: string
+      disk_type:
+        description: 'hdd: expand|plain'
+        type: string
+      enabled:
+        type: boolean
+      image:
+        description: hdd, cdrom, fdd
+        type: string
+      input:
+        description: sound
+        type: string
+      mac:
+        description: net
+        type: string
+      name:
+        type: string
+      net_type:
+        description: 'net: shared|bridged|host_only'
+        type: string
+      online_compact:
+        description: hdd
+        type: boolean
+      output:
+        description: serial, sound
+        type: string
+      port:
+        description: hdd, cdrom, fdd
+        type: string
+      size_mb:
+        description: hdd
+        type: integer
+      socket:
+        description: serial
+        type: string
+      socket_mode:
+        description: serial
+        type: string
+      state:
+        description: cdrom, serial, fdd
+        type: string
+      type:
+        type: string
+    type: object
+  models.VmDeviceAddRequest:
+    properties:
+      cdrom:
+        $ref: '#/definitions/models.VmDeviceCdromAdd'
+      hdd:
+        $ref: '#/definitions/models.VmDeviceHddAdd'
+      net:
+        $ref: '#/definitions/models.VmDeviceNetAdd'
+      serial:
+        $ref: '#/definitions/models.VmDeviceSerialAdd'
+      sound:
+        $ref: '#/definitions/models.VmDeviceSoundAdd'
+      type:
+        type: string
+    type: object
+  models.VmDeviceCdromAdd:
+    properties:
+      iface:
+        description: ide|scsi|sata
+        type: string
+      image:
+        description: required
+        type: string
+      position:
+        type: integer
+      subtype:
+        type: string
+    type: object
+  models.VmDeviceHddAdd:
+    properties:
+      alloc_policy:
+        description: prealloc|sparse
+        type: string
+      disk_type:
+        description: expand|plain
+        type: string
+      iface:
+        description: ide|scsi|sata|nvme
+        type: string
+      image:
+        type: string
+      online_compact:
+        type: boolean
+      position:
+        type: integer
+      size_mb:
+        type: integer
+      split:
+        type: boolean
+      subtype:
+        description: buslogic|lsi-spi|lsi-sas
+        type: string
+    type: object
+  models.VmDeviceHddPatch:
+    properties:
+      no_fs_resize:
+        type: boolean
+      online_compact:
+        type: boolean
+      size_mb:
+        type: integer
+    type: object
+  models.VmDeviceList:
+    properties:
+      boot_order:
+        type: string
+      devices:
+        items:
+          $ref: '#/definitions/models.VmDevice'
+        type: array
+      vm_state:
+        type: string
+    type: object
+  models.VmDeviceMutationResponse:
+    properties:
+      boot_order:
+        type: string
+      device:
+        $ref: '#/definitions/models.VmDevice'
+      operation:
+        type: string
+      removed:
+        $ref: '#/definitions/models.RemovedDevice'
+      requires_restart:
+        type: boolean
+      vm_id:
+        type: string
+      vm_state:
+        type: string
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  models.VmDeviceNetAdd:
+    properties:
+      adapter_type:
+        type: string
+      iface:
+        type: string
+      mac:
+        description: auto|address
+        type: string
+      net_type:
+        description: 'required: shared|bridged|host_only'
+        type: string
+    type: object
+  models.VmDeviceNetPatch:
+    properties:
+      adapter_type:
+        type: string
+      iface:
+        type: string
+      mac:
+        type: string
+      net_type:
+        type: string
+    type: object
+  models.VmDevicePatchRequest:
+    properties:
+      enabled:
+        type: boolean
+      hdd:
+        $ref: '#/definitions/models.VmDeviceHddPatch'
+      net:
+        $ref: '#/definitions/models.VmDeviceNetPatch'
+      serial:
+        $ref: '#/definitions/models.VmDeviceSerialPatch'
+      sound:
+        $ref: '#/definitions/models.VmDeviceSoundPatch'
+    type: object
+  models.VmDeviceSerialAdd:
+    properties:
+      output:
+        type: string
+      socket:
+        type: string
+      socket_mode:
+        description: server|client, only with socket
+        type: string
+    type: object
+  models.VmDeviceSerialPatch:
+    properties:
+      output:
+        type: string
+      socket:
+        type: string
+      socket_mode:
+        type: string
+    type: object
+  models.VmDeviceSoundAdd:
+    properties:
+      input:
+        type: string
+      output:
+        type: string
+    type: object
+  models.VmDeviceSoundPatch:
+    properties:
+      input:
+        type: string
+      output:
         type: string
     type: object
 info:
@@ -10116,12 +10339,13 @@ paths:
       summary: Unsubscribe from specific event types
       tags:
       - Events
-  /v2/machines/{id}/devices-spike:
+  /v2/machines/{id}/devices:
     get:
-      description: Temporary spike route verifying the second API version; replaced
-        by the device handlers.
+      description: Returns every device of the virtual machine in the normalised v2
+        shape, plus the boot order and the VM state. Reads come from a live prlctl
+        read, not a cache.
       parameters:
-      - description: Machine ID
+      - description: Machine ID or name
         in: path
         name: id
         required: true
@@ -10132,17 +10356,306 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/models.VmDeviceList'
         "401":
           description: Unauthorized
           schema:
             $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
       security:
       - ApiKeyAuth: []
       - BearerAuth: []
-      summary: v2 routing probe
+      summary: List virtual machine devices
+      tags:
+      - Machines
+    post:
+      consumes:
+      - application/json
+      description: Creates one device. Body carries the type and exactly one matching
+        sub-object (hdd/cdrom/net/serial/sound); usb has none. hdd needs exactly one
+        of size_mb or image; adding a sound or usb device when one exists returns
+        409 already_exists. A device added while the VM runs is answered with requires_restart=true.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}:
+    delete:
+      description: Removes one device. image defaults to detach (the device disappears,
+        the file stays). image=destroy also deletes the hdd image file; image=destroy_force
+        skips prlctl safety checks and additionally requires confirm=<device name>.
+        Removing the only disk of an offline snapshot is refused by prlctl (409 snapshot_in_use,
+        naming the snapshots); removing a disk referenced by snapshots without force
+        also answers 409 snapshot_in_use rather than corrupting them. ISOs are detached,
+        never deleted.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force — hdd only
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device
+      tags:
+      - Machines
+    get:
+      description: Returns one device by its prlctl name (hdd0, cdrom1, net0, serial0,
+        sound0, usb).
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name (hdd0, cdrom1, net0, serial0, sound0, usb)
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device
+      tags:
+      - Machines
+    patch:
+      consumes:
+      - application/json
+      description: Enables/disables any device or updates the mutable fields of the
+        type matching the name. Growing an hdd (size_mb) requires the VM stopped;
+        shrinking is refused (400). Equal size is reported as no change (400), not
+        a silent no-op.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}/connect:
+    post:
+      description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial
+        device. On a VM that has pending changes prlctl refuses the live switch: 409
+        restart_required, the change applies at the next boot.'
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}/disconnect:
+    post:
+      description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial
+        device. On a VM that has pending changes prlctl refuses the live switch: 409
+        restart_required, the change applies at the next boot.'
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device
       tags:
       - Machines
 securityDefinitions:

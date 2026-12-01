@@ -11480,7 +11480,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/v2/machines/{id}/devices-spike": {
+        "/v2/machines/{id}/devices": {
             "get": {
                 "security": [
                     {
@@ -11490,18 +11490,18 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Temporary spike route verifying the second API version; replaced by the device handlers.",
+                "description": "Returns every device of the virtual machine in the normalised v2 shape, plus the boot order and the VM state. Reads come from a live prlctl read, not a cache.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Machines"
                 ],
-                "summary": "v2 routing probe",
+                "summary": "List virtual machine devices",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Machine ID",
+                        "description": "Machine ID or name",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -11511,16 +11511,443 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/models.VmDeviceList"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates one device. Body carries the type and exactly one matching sub-object (hdd/cdrom/net/serial/sound); usb has none. hdd needs exactly one of size_mb or image; adding a sound or usb device when one exists returns 409 already_exists. A device added while the VM runs is answered with requires_restart=true.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Add a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Device to add",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceAddRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/machines/{id}/devices/{name}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns one device by its prlctl name (hdd0, cdrom1, net0, serial0, sound0, usb).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Get a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name (hdd0, cdrom1, net0, serial0, sound0, usb)",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDevice"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes one device. image defaults to detach (the device disappears, the file stays). image=destroy also deletes the hdd image file; image=destroy_force skips prlctl safety checks and additionally requires confirm=\u003cdevice name\u003e. Removing the only disk of an offline snapshot is refused by prlctl (409 snapshot_in_use, naming the snapshots); removing a disk referenced by snapshots without force also answers 409 snapshot_in_use rather than corrupting them. ISOs are detached, never deleted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Remove a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "detach",
+                            "destroy",
+                            "destroy_force"
+                        ],
+                        "type": "string",
+                        "description": "detach (default) | destroy | destroy_force — hdd only",
+                        "name": "image",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Must equal the device name when image=destroy_force",
+                        "name": "confirm",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Enables/disables any device or updates the mutable fields of the type matching the name. Growing an hdd (size_mb) requires the VM stopped; shrinking is refused (400). Equal size is reported as no change (400), not a silent no-op.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Update a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDevicePatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/machines/{id}/devices/{name}/connect": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Attaches (connect) or detaches (disconnect) a cdrom or serial device. On a VM that has pending changes prlctl refuses the live switch: 409 restart_required, the change applies at the next boot.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Connect or disconnect a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/machines/{id}/devices/{name}/disconnect": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Attaches (connect) or detaches (disconnect) a cdrom or serial device. On a VM that has pending changes prlctl refuses the live switch: 409 restart_required, the change applies at the next boot.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Connect or disconnect a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
                         }
                     }
                 }
@@ -14466,6 +14893,23 @@ const docTemplate = `{
                 }
             }
         },
+        "models.RemovedDevice": {
+            "type": "object",
+            "properties": {
+                "image": {
+                    "type": "string"
+                },
+                "image_deleted": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "models.RenameVirtualMachineRequest": {
             "type": "object",
             "properties": {
@@ -15845,6 +16289,320 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDevice": {
+            "type": "object",
+            "properties": {
+                "adapter_type": {
+                    "description": "net (read back as ` + "`" + `card` + "`" + `)",
+                    "type": "string"
+                },
+                "disk_type": {
+                    "description": "hdd: expand|plain",
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "image": {
+                    "description": "hdd, cdrom, fdd",
+                    "type": "string"
+                },
+                "input": {
+                    "description": "sound",
+                    "type": "string"
+                },
+                "mac": {
+                    "description": "net",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "net_type": {
+                    "description": "net: shared|bridged|host_only",
+                    "type": "string"
+                },
+                "online_compact": {
+                    "description": "hdd",
+                    "type": "boolean"
+                },
+                "output": {
+                    "description": "serial, sound",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "hdd, cdrom, fdd",
+                    "type": "string"
+                },
+                "size_mb": {
+                    "description": "hdd",
+                    "type": "integer"
+                },
+                "socket": {
+                    "description": "serial",
+                    "type": "string"
+                },
+                "socket_mode": {
+                    "description": "serial",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "cdrom, serial, fdd",
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceAddRequest": {
+            "type": "object",
+            "properties": {
+                "cdrom": {
+                    "$ref": "#/definitions/models.VmDeviceCdromAdd"
+                },
+                "hdd": {
+                    "$ref": "#/definitions/models.VmDeviceHddAdd"
+                },
+                "net": {
+                    "$ref": "#/definitions/models.VmDeviceNetAdd"
+                },
+                "serial": {
+                    "$ref": "#/definitions/models.VmDeviceSerialAdd"
+                },
+                "sound": {
+                    "$ref": "#/definitions/models.VmDeviceSoundAdd"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceCdromAdd": {
+            "type": "object",
+            "properties": {
+                "iface": {
+                    "description": "ide|scsi|sata",
+                    "type": "string"
+                },
+                "image": {
+                    "description": "required",
+                    "type": "string"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "subtype": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceHddAdd": {
+            "type": "object",
+            "properties": {
+                "alloc_policy": {
+                    "description": "prealloc|sparse",
+                    "type": "string"
+                },
+                "disk_type": {
+                    "description": "expand|plain",
+                    "type": "string"
+                },
+                "iface": {
+                    "description": "ide|scsi|sata|nvme",
+                    "type": "string"
+                },
+                "image": {
+                    "type": "string"
+                },
+                "online_compact": {
+                    "type": "boolean"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "size_mb": {
+                    "type": "integer"
+                },
+                "split": {
+                    "type": "boolean"
+                },
+                "subtype": {
+                    "description": "buslogic|lsi-spi|lsi-sas",
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceHddPatch": {
+            "type": "object",
+            "properties": {
+                "no_fs_resize": {
+                    "type": "boolean"
+                },
+                "online_compact": {
+                    "type": "boolean"
+                },
+                "size_mb": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.VmDeviceList": {
+            "type": "object",
+            "properties": {
+                "boot_order": {
+                    "type": "string"
+                },
+                "devices": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.VmDevice"
+                    }
+                },
+                "vm_state": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceMutationResponse": {
+            "type": "object",
+            "properties": {
+                "boot_order": {
+                    "type": "string"
+                },
+                "device": {
+                    "$ref": "#/definitions/models.VmDevice"
+                },
+                "operation": {
+                    "type": "string"
+                },
+                "removed": {
+                    "$ref": "#/definitions/models.RemovedDevice"
+                },
+                "requires_restart": {
+                    "type": "boolean"
+                },
+                "vm_id": {
+                    "type": "string"
+                },
+                "vm_state": {
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "models.VmDeviceNetAdd": {
+            "type": "object",
+            "properties": {
+                "adapter_type": {
+                    "type": "string"
+                },
+                "iface": {
+                    "type": "string"
+                },
+                "mac": {
+                    "description": "auto|address",
+                    "type": "string"
+                },
+                "net_type": {
+                    "description": "required: shared|bridged|host_only",
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceNetPatch": {
+            "type": "object",
+            "properties": {
+                "adapter_type": {
+                    "type": "string"
+                },
+                "iface": {
+                    "type": "string"
+                },
+                "mac": {
+                    "type": "string"
+                },
+                "net_type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDevicePatchRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "hdd": {
+                    "$ref": "#/definitions/models.VmDeviceHddPatch"
+                },
+                "net": {
+                    "$ref": "#/definitions/models.VmDeviceNetPatch"
+                },
+                "serial": {
+                    "$ref": "#/definitions/models.VmDeviceSerialPatch"
+                },
+                "sound": {
+                    "$ref": "#/definitions/models.VmDeviceSoundPatch"
+                }
+            }
+        },
+        "models.VmDeviceSerialAdd": {
+            "type": "object",
+            "properties": {
+                "output": {
+                    "type": "string"
+                },
+                "socket": {
+                    "type": "string"
+                },
+                "socket_mode": {
+                    "description": "server|client, only with socket",
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceSerialPatch": {
+            "type": "object",
+            "properties": {
+                "output": {
+                    "type": "string"
+                },
+                "socket": {
+                    "type": "string"
+                },
+                "socket_mode": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceSoundAdd": {
+            "type": "object",
+            "properties": {
+                "input": {
+                    "type": "string"
+                },
+                "output": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceSoundPatch": {
+            "type": "object",
+            "properties": {
+                "input": {
+                    "type": "string"
+                },
+                "output": {
                     "type": "string"
                 }
             }

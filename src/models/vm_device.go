@@ -168,8 +168,8 @@ type VmDeviceSoundPatch struct {
 }
 
 // VmDevicePatchRequest is the PATCH body: `enabled` for any type, plus the
-// partial sub-object matching the device named in the path (the handler
-// rejects a sub-object that does not match the name's type).
+// partial sub-object matching the device named in the path (the service,
+// guard G2, rejects a sub-object whose type does not match the name).
 type VmDevicePatchRequest struct {
 	Enabled *bool                `json:"enabled,omitempty"`
 	Hdd     *VmDeviceHddPatch    `json:"hdd,omitempty"`
