@@ -87,6 +87,12 @@ type ParallelsService struct {
 	// findSystemVms overrides the full-system GetVms scan used by
 	// findVmInCacheAndSystem in tests; nil means "use the real GetVms".
 	findSystemVms func(basecontext.ApiContext, string) ([]models.ParallelsVM, error)
+	// runPrlctl overrides execution of the v2 device commands (vm_devices.go)
+	// in tests; nil means "use the real helpers.ExecuteWithOutput".
+	runPrlctl func(basecontext.ApiContext, string, []string) (stdout, stderr string, exit int, err error)
+	// getVmLive overrides GetVmLive for the v2 device operations in tests;
+	// nil means "use the real s.GetVmLive".
+	getVmLive func(basecontext.ApiContext, string) (*models.ParallelsVM, error)
 	// ipPokeWorkers holds the cancel funcs of the per-VM IP poke workers (ip_worker.go).
 	ipPokeWorkers map[string]context.CancelFunc
 	// ipProbeWait / ipProbeNow are injectable timing hooks used by the IP poke

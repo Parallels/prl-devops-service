@@ -214,7 +214,7 @@ listener router and full middleware chain, and card 09 re-checks both prefixes e
 | O8 | Deferred: physical passthrough (`--device`, `--passthr`), serial host port, IP/DHCP/gateway options on net | **Decided deferred** |
 | O9 | Per-VM mutex for mutations | **Decided yes** |
 | O10 | Refuse a hdd image already attached elsewhere; no override | **Decided** |
-| O11 | Path inputs: canonicalise always; **allow-list of roots** (VM home `.pvm`, owner's `~/Parallels`, configured dirs, the PD Tools ISO dir) | **OPEN — needs security review** before card 05 merges; default if unanswered: allow any absolute readable path that passes canonicalisation + extension check, and document it |
+| O11 | Path inputs: canonicalise always; **allow-list of roots** (VM home `.pvm`, owner's `~/Parallels`, configured dirs, the PD Tools ISO dir) | **ANSWERED (owner, 2026-12-01): default accepted** — no root restriction; absolute + `filepath.Clean` + `EvalSymlinks` + extension allow-list, documented in the guide. Re-openable by config later without API change |
 | O12 | Snapshot-blocked detach (customer scenario, F5): v2.0 returns 409 naming snapshots; **ask the PD team whether a supported detach-with-snapshots exists** | **OPEN, external** — owner needs to route to PD |
 | O13 | Removing the boot disk: warn only | **Decided** |
 | O14 | Refuse disk shrink; no override | **Decided** |
