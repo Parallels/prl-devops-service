@@ -531,7 +531,7 @@ func SetOrchestratorSettingValueHandler() restapi.ControllerHandler {
 // @Description	Drops the orchestrator's own override (env, config file or catalog default take over again). Accepts the same ?node=<machine-id> addressing as the write.
 // @Tags			Settings
 // @Produce		json
-// @Param			key	path	string	true	"Catalogued setting key"
+// @Param			key		path	string	true	"Catalogued setting key"
 // @Param			node	query	string	false	"Machine id of the replica to address (its own layer); defaults to the shared orchestrator layer"
 // @Success		202
 // @Failure		401	{object}	models.ApiErrorDiagnosticsResponse

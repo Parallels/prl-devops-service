@@ -196,10 +196,10 @@ func AddOrchestratorHostVirtualMachineDeviceV2Handler() restapi.ControllerHandle
 //	@Tags			Orchestrator
 //	@Accept			json
 //	@Produce		json
-//	@Param			id		path		string							true	"Host ID or name"
-//	@Param			vmId	path		string							true	"Machine ID or name"
-//	@Param			name	path		string							true	"Device name"
-//	@Param			request	body		models.VmDevicePatchRequest		true	"Fields to change"
+//	@Param			id		path		string						true	"Host ID or name"
+//	@Param			vmId	path		string						true	"Machine ID or name"
+//	@Param			name	path		string						true	"Device name"
+//	@Param			request	body		models.VmDevicePatchRequest	true	"Fields to change"
 //	@Success		200		{object}	models.VmDeviceMutationResponse
 //	@Failure		400		{object}	models.ApiErrorResponse
 //	@Failure		401		{object}	models.OAuthErrorResponse
@@ -248,7 +248,7 @@ func PatchOrchestratorHostVirtualMachineDeviceV2Handler() restapi.ControllerHand
 //	@Param			id		path		string	true	"Host ID or name"
 //	@Param			vmId	path		string	true	"Machine ID or name"
 //	@Param			name	path		string	true	"Device name"
-//	@Param			image	query		string	false	"detach (default) | destroy | destroy_force" Enums(detach, destroy, destroy_force)
+//	@Param			image	query		string	false	"detach (default) | destroy | destroy_force"	Enums(detach, destroy, destroy_force)
 //	@Param			confirm	query		string	false	"Must equal the device name when image=destroy_force"
 //	@Success		200		{object}	models.VmDeviceMutationResponse
 //	@Failure		400		{object}	models.ApiErrorResponse

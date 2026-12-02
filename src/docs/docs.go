@@ -17346,7 +17346,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "state": {
-                    "description": "cdrom, serial, fdd",
+                    "description": "hdd (only when pending), cdrom, serial, fdd",
                     "type": "string"
                 },
                 "type": {

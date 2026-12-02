@@ -126,7 +126,7 @@ func ListOrchestratorVirtualMachineDevicesV2Handler() restapi.ControllerHandler 
 //	@Param			name	path		string	true	"Device name"
 //	@Success		200		{object}	models.VmDevice
 //	@Failure		401		{object}	models.OAuthErrorResponse
-//	@Failure		404	{object}	models.ApiErrorResponse
+//	@Failure		404		{object}	models.ApiErrorResponse
 //	@Security		ApiKeyAuth
 //	@Security		BearerAuth
 //	@Router			/v2/orchestrator/machines/{id}/devices/{name} [get]
@@ -203,9 +203,9 @@ func AddOrchestratorVirtualMachineDeviceV2Handler() restapi.ControllerHandler {
 //	@Tags			Orchestrator
 //	@Accept			json
 //	@Produce		json
-//	@Param			id		path		string							true	"Machine ID or name"
-//	@Param			name	path		string							true	"Device name"
-//	@Param			request	body		models.VmDevicePatchRequest		true	"Fields to change"
+//	@Param			id		path		string						true	"Machine ID or name"
+//	@Param			name	path		string						true	"Device name"
+//	@Param			request	body		models.VmDevicePatchRequest	true	"Fields to change"
 //	@Success		200		{object}	models.VmDeviceMutationResponse
 //	@Failure		400		{object}	models.ApiErrorResponse
 //	@Failure		401		{object}	models.OAuthErrorResponse
@@ -253,7 +253,7 @@ func PatchOrchestratorVirtualMachineDeviceV2Handler() restapi.ControllerHandler 
 //	@Produce		json
 //	@Param			id		path		string	true	"Machine ID or name"
 //	@Param			name	path		string	true	"Device name"
-//	@Param			image	query		string	false	"detach (default) | destroy | destroy_force" Enums(detach, destroy, destroy_force)
+//	@Param			image	query		string	false	"detach (default) | destroy | destroy_force"	Enums(detach, destroy, destroy_force)
 //	@Param			confirm	query		string	false	"Must equal the device name when image=destroy_force"
 //	@Success		200		{object}	models.VmDeviceMutationResponse
 //	@Failure		400		{object}	models.ApiErrorResponse

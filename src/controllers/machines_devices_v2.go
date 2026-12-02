@@ -273,9 +273,9 @@ func AddVmDeviceHandler() restapi.ControllerHandler {
 //	@Tags			Machines
 //	@Accept			json
 //	@Produce		json
-//	@Param			id		path		string							true	"Machine ID or name"
-//	@Param			name	path		string							true	"Device name"
-//	@Param			request	body		models.VmDevicePatchRequest		true	"Fields to change"
+//	@Param			id		path		string						true	"Machine ID or name"
+//	@Param			name	path		string						true	"Device name"
+//	@Param			request	body		models.VmDevicePatchRequest	true	"Fields to change"
 //	@Success		200		{object}	models.VmDeviceMutationResponse
 //	@Failure		400		{object}	models.ApiErrorResponse
 //	@Failure		401		{object}	models.OAuthErrorResponse
@@ -325,7 +325,7 @@ func PatchVmDeviceHandler() restapi.ControllerHandler {
 //	@Produce		json
 //	@Param			id		path		string	true	"Machine ID or name"
 //	@Param			name	path		string	true	"Device name"
-//	@Param			image	query		string	false	"detach (default) | destroy | destroy_force — hdd only" Enums(detach, destroy, destroy_force)
+//	@Param			image	query		string	false	"detach (default) | destroy | destroy_force — hdd only"	Enums(detach, destroy, destroy_force)
 //	@Param			confirm	query		string	false	"Must equal the device name when image=destroy_force"
 //	@Success		200		{object}	models.VmDeviceMutationResponse
 //	@Failure		400		{object}	models.ApiErrorResponse
