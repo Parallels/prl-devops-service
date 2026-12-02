@@ -17,31 +17,83 @@ The reference for "what works and what does not" on the v2 device API. Every cla
 
 ## Support matrix
 
-| Device type | Add | Modify (PATCH) | Remove (DELETE) | Connect / disconnect |
+One row per option, grouped by device type. **Add** options go in `POST`, **Modify** options in `PATCH`.
+
+### hdd (hard disk)
+
+| Operation | Option | Status | Notes |
+|---|---|---|---|
+| Add | new disk, `size_mb` | ✅ | |
+| Add | attach existing, `image` | ✅ | size and type are read back from the image |
+| Add | `disk_type: expand` | ✅ | read back as `expand` |
+| Add | `iface: nvme`, `alloc_policy: prealloc` | ⚠️ | not exercised |
+| Modify | grow, `size_mb` | ✅ | stopped VM only |
+| Modify | shrink | ❌ | refused with `400 invalid_request`; Parallels would accept it silently |
+| Modify | enable / disable | ✅ | |
+| Modify | `online_compact`, `no_fs_resize` | ⚠️ | not exercised |
+| Remove | detach (default) | ✅ | the `.hdd` bundle stays in the `.pvm` |
+| Remove | `image=destroy` | ✅ | deletes the bundle |
+| Remove | `image=destroy_force` | ✅ | needs `confirm=<name>`; see [Disks and snapshots](#disks-and-snapshots) |
+| Connect / disconnect | live disk | ⚠️ | not exercised |
+
+### cdrom (CD/DVD drive)
+
+| Operation | Option | Status | Notes |
+|---|---|---|---|
+| Add | `image` | ✅ | **required**: an empty drive cannot be added |
+| Modify | enable / disable | ⚠️ | not exercised |
+| Modify | ISO swap | ❌ | not supported yet |
+| Remove | detach | ✅ | |
+| Connect / disconnect | drive added while the VM was running | ❌ | `409 restart_required` |
+| Connect / disconnect | live drive | ⚠️ | not exercised |
+
+### net (network adapter)
+
+| Operation | Option | Status | Notes |
+|---|---|---|---|
+| Add | `net_type` | ✅ | **required**. `shared`, `host_only` and `bridged` read back as given |
+| Modify | `net_type`, `adapter_type` | ✅ | the MAC address is unchanged |
+| Modify | `iface`, `mac` | ⚠️ | not exercised |
+| Remove | | ✅ | |
+| Connect / disconnect | | n/a | |
+
+### serial, sound and usb
+
+| Device | Operation | Option | Status | Notes |
 |---|---|---|---|---|
-| **hdd** | ✅ new (`size_mb`) · ✅ attach existing (`image`) · ⚠️ `iface: nvme`, `alloc_policy: prealloc` | ✅ grow (`size_mb`) · ✅ enable/disable · ⚠️ `online_compact`, `no_fs_resize` · ❌ shrink (refused by the API, Parallels would accept silently) | ✅ detach · ✅ destroy · ✅ destroy_force | ⚠️ not exercised on a live disk |
-| **cdrom** | ✅ **requires `image`** (an empty drive cannot be added) | ⚠️ `enabled` only; ISO swap not supported yet | ✅ | ❌ on a drive added while the VM was running (`409 restart_required`) · ⚠️ live device not exercised |
-| **net** | ✅ **requires `net_type`** | ✅ `net_type`, `adapter_type` · ⚠️ `iface`, `mac` | ✅ | – (not applicable) |
-| **serial** | ✅ `output` file · ⚠️ `socket` / `socket_mode` | ✅ `output` · ⚠️ `socket` | ✅ | – |
-| **sound** | ✅ **only one per VM** (second add → `409 already_exists`) | ⚠️ `output` / `input` | ✅ (afterwards it can be added again) | – |
-| **usb** | ✅ **only one per VM**; the name is the literal `usb` | ❌ Parallels does not support modifying it; only `enabled` (⚠️) is accepted | ✅ (re-adding does **not** restore its boot-order entry) | – |
-| **fdd / parallel** | ❌ not supported by Parallels 27.1 (the v1 endpoint accepts them, and they always fail) | – | – | – |
+| serial | Add | `output` file | ✅ | |
+| serial | Add | `socket`, `socket_mode` | ⚠️ | not exercised |
+| serial | Modify | `output` | ✅ | |
+| serial | Modify | `socket` | ⚠️ | not exercised |
+| serial | Remove | | ✅ | |
+| sound | Add | | ✅ | **one per VM**: a second add is `409 already_exists` |
+| sound | Modify | `output`, `input` | ⚠️ | not exercised |
+| sound | Remove | | ✅ | it can be added again afterwards |
+| usb | Add | | ✅ | **one per VM**; the name is the literal `usb` |
+| usb | Modify | | ❌ | Parallels does not support it; only `enabled` is accepted (⚠️) |
+| usb | Remove | | ✅ | re-adding does **not** restore its boot-order entry |
+
+### fdd and parallel
+
+Not supported by Parallels 27.1. v2 rejects them with `400 invalid_request`. The v1 endpoint accepts them, and they always fail.
 
 ## Running VMs
 
-How each operation behaves while the VM is **running** (a stopped VM does all of this without the caveats):
+How each request behaves while the VM is **running**. A stopped VM does all of this without the caveats.
 
-| Operation on a running VM | Result |
-|---|---|
-| add hdd / add cdrom | accepted, **not live**: `requires_restart: true`, the device reads as `disconnected` until the guest restarts |
-| add net | ❌ `409 vm_running` |
-| grow hdd (`size_mb`) | ❌ `409 vm_running` (the API refuses before Parallels does) |
-| remove hdd / cdrom | accepted — whether the guest notices before a restart is ⚠️ not verified |
-| modify net adapter (`net_type`, `adapter_type`) | accepted, no restart notice; live effect ⚠️ not verified |
-| enable / disable hdd | accepted with `requires_restart: true` |
-| connect / disconnect a device that was **added while running** | ❌ `409 restart_required` |
+| Request | Result | `requires_restart` | Notes |
+|---|---|---|---|
+| add hdd / cdrom | ✅ accepted, **not live** | `true` | the device reads as `disconnected` until the guest restarts |
+| add net | ❌ `409 vm_running` | n/a | |
+| grow hdd | ❌ `409 vm_running` | n/a | the API refuses before Parallels does |
+| enable / disable hdd | ✅ accepted | `true` | |
+| remove hdd / cdrom | ✅ accepted | `false` | whether the guest notices before a restart is ⚠️ not verified |
+| modify net adapter | ✅ accepted | `false`, see below | live effect inside the guest is ⚠️ not verified |
+| connect / disconnect a device **added while running** | ❌ `409 restart_required` | n/a | restart the VM first |
 
-`requires_restart` and the accompanying `warnings` entry come only from Parallels' own notice (or a `disconnected` state on a fresh add) — the API never infers a restart need from silence.
+**How `requires_restart` is decided.** It is `true` only when Parallels itself says so: its "changes will take effect after you restart" notice (copied into `warnings`), or a fresh disk or drive that reads as `disconnected`. The API never infers a restart from silence.
+
+Parallels prints that notice for **any** change made while the VM already has pending restart-only changes. So a net adapter change normally answers `requires_restart: false`, but answers `true` if an earlier add on the same running VM has not been restarted yet. The response always mirrors what Parallels said. A disk added to a running VM also reports `state: disconnected` on a device read.
 
 ## Disks and snapshots
 
@@ -55,26 +107,26 @@ There is no non-destructive way to detach a snapshot-referenced disk.
 Related disk facts, all measured:
 
 - **Detach does not delete anything**: the `.hdd` bundle (a directory) stays inside the VM's `.pvm` folder and **accumulates**. Destroy is the operation that frees space.
-- **One image, one VM**: attaching an image that another VM on the host already uses is refused with `409 image_in_use` (Parallels itself does not prevent it; the API does). ISOs may be shared.
+- **One image, one attachment**: attaching an image that is already attached to **any** VM on the host, including the same VM, is refused with `409 image_in_use`, and the description names the VM. Parallels itself does not prevent sharing; for the same VM it fails with a bare "Failed to configure". ISOs may be shared.
 - **Boot order is Parallels'**: adds append, removals drop entries, a re-attached OS disk lands **last**, a re-added `usb`/`sound` does not get its boot-order entry back. Every mutation returns the actual `boot_order` after the operation.
 
 ## Errors
 
 Non-2xx answers are `models.ApiErrorResponse`: the human text in `message`, the HTTP status in `code`, the machine-readable slug in `stack[0].error`, and extra data (snapshot names, image paths, current sizes) in `stack[0].description`.
 
-| Situation | HTTP | `stack[0].error` |
-|---|---|---|
-| own validation: type/enum/required/exclusive fields, bad path, shrink attempt, `destroy_force` without `confirm` | 400 | `invalid_request` |
-| VM not found · device does not exist | 404 | `not_found` |
-| device/singleton already exists | 409 | `already_exists` |
-| disk image already attached to a VM on this host | 409 | `image_in_use` |
-| disk referenced by snapshots | 409 | `snapshot_in_use` (+ snapshot names in `stack[0].description`, VM config unchanged) |
-| operation refused on a running VM (net add, resize, Parallels' own refusals) | 409 | `vm_running` |
-| connect/disconnect of a device pending a restart | 409 | `restart_required` |
-| anything Parallels fails on that maps to none of the above | 500 | `prlctl_failed` (Parallels' stderr verbatim in the description) |
-| orchestrator: host unreachable / did not answer | 502 | (message names the host) |
+| HTTP | `stack[0].error` | When | What you get / what to do |
+|---|---|---|---|
+| 400 | `invalid_request` | wrong type, enum, required or exclusive fields; bad path; disk shrink; `destroy_force` without `confirm` | the message names the field; fix the request |
+| 404 | `not_found` | VM not found, device does not exist, or a device name Parallels cannot have (anything other than `hddN`, `cdromN`, `netN`, `serialN`, `soundN` or `usb`) | list the devices first |
+| 409 | `already_exists` | the singleton (`sound`, `usb`) is already present | nothing to do, or remove it first |
+| 409 | `image_in_use` | the disk image is already attached to a VM on this host | the description names the VM and device |
+| 409 | `snapshot_in_use` | the disk is referenced by snapshots | snapshot names are in `stack[0].description`; the VM is unchanged. See [Disks and snapshots](#disks-and-snapshots) |
+| 409 | `vm_running` | the operation needs a stopped VM (net add, resize, other Parallels refusals) | stop the VM and retry |
+| 409 | `restart_required` | connect or disconnect of a device that is waiting for a restart | restart the VM, then retry |
+| 500 | `prlctl_failed` | Parallels failed on something that maps to none of the above | Parallels' stderr is in the description, verbatim |
+| 502 | n/a | orchestrator only: the host is unreachable or did not answer | the message names the host |
 
-The orchestrator families answer these **with the host's status and body unchanged**; the orchestrator's own failures (unknown host `404`, disabled/unhealthy host `400`, unreachable host `502`) follow the same contract.
+The orchestrator routes answer these **with the host's status and body unchanged**. The orchestrator's own failures use the same contract: unknown host `404`, disabled or unhealthy host `400`, unreachable host `502`.
 
 ## Image paths
 

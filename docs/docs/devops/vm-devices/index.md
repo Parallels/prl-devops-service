@@ -37,35 +37,69 @@ Device behaviour described here was verified against Parallels Desktop `prlctl` 
 
 ## At a glance
 
-✅ verified against `prlctl` 27.1.0 · ⚠️ accepted by `prlctl` but not exercised in our testing — treat as *should work* · ❌ refused or not supported. The full matrix, with evidence level per cell, is in [Behaviour and Limits](/prl-devops-service/docs/devops/vm-devices/behavior-and-limits/).
+| Mark | Meaning |
+|---|---|
+| ✅ | verified against `prlctl` 27.1.0 |
+| ⚠️ | accepted by `prlctl` but not exercised in our testing — treat as *should work* |
+| ❌ | refused or not supported |
 
-| Device type | Add | Modify | Remove | Connect / disconnect |
+What you can do with each device type (the per-option detail, with an evidence mark on every row, is in [Behaviour and Limits](/prl-devops-service/docs/devops/vm-devices/behavior-and-limits/#support-matrix)):
+
+| Device | Add | Modify | Remove | Connect / disconnect |
 |---|---|---|---|---|
-| **hdd** | ✅ new (`size_mb`) · ✅ attach existing (`image`) | ✅ grow · ✅ enable/disable · ❌ shrink | ✅ detach · ✅ destroy · ✅ destroy_force | ⚠️ |
-| **cdrom** | ✅ (needs `image`) | ⚠️ enable/disable only (ISO swap not yet supported) | ✅ | ❌ on a drive added while the VM was running (needs restart) |
-| **net** | ✅ (needs `net_type`) | ✅ `net_type`, `adapter_type` · ⚠️ `iface`, `mac` | ✅ | – |
-| **serial** | ✅ `output` file · ⚠️ `socket` | ✅ `output` | ✅ | – |
-| **sound** | ✅ only one per VM (singleton) | ⚠️ `output`/`input` | ✅ | – |
-| **usb** | ✅ only one per VM (singleton) | ❌ Parallels does not support modifying it | ✅ (re-add does not restore boot order) | – |
-| **fdd / parallel** | ❌ not supported by Parallels 27.1 | – | – | – |
+| **hdd** | ✅ new (`size_mb`)<br>✅ attach existing (`image`) | ✅ grow<br>✅ enable / disable<br>❌ shrink | ✅ detach<br>✅ destroy<br>✅ destroy_force | ⚠️ not exercised on a live disk |
+| **cdrom** | ✅ needs `image` | ⚠️ enable / disable only<br>❌ ISO swap (not yet) | ✅ | ❌ if added while the VM was running (restart first)<br>⚠️ live drive not exercised |
+| **net** | ✅ needs `net_type` | ✅ `net_type`, `adapter_type`<br>⚠️ `iface`, `mac` | ✅ | n/a |
+| **serial** | ✅ `output` file<br>⚠️ `socket` | ✅ `output` | ✅ | n/a |
+| **sound** | ✅ one per VM | ⚠️ `output`, `input` | ✅ | n/a |
+| **usb** | ✅ one per VM | ❌ not supported by Parallels | ✅ | n/a |
+| **fdd / parallel** | ❌ not supported by Parallels 27.1 | n/a | n/a | n/a |
 
-On a **running** VM: adding a disk or CD drive is accepted but only takes effect after a restart (`requires_restart: true`); adding a network adapter and resizing a disk are refused (`409 vm_running`). See [Behaviour and Limits](/prl-devops-service/docs/devops/vm-devices/behavior-and-limits/#running-vms) for the full table.
+On a **running** VM:
+
+| Request | Result |
+|---|---|
+| add hdd / cdrom | accepted, takes effect after a restart (`requires_restart: true`) |
+| add net | refused: `409 vm_running` |
+| grow a disk | refused: `409 vm_running` |
+| remove hdd / cdrom | accepted |
+| change a net adapter | accepted |
+
+The complete list, including what the guest sees, is in [Behaviour and Limits](/prl-devops-service/docs/devops/vm-devices/behavior-and-limits/#running-vms).
 
 Two facts to know before you start:
 
-- **You do not choose device names.** Parallels assigns the lowest free name (`hdd1`, `net0`, …) and names are **recycled** after a delete — `hdd1` today may be a different disk tomorrow. Identify devices by `image` or `mac`, not by name.
-- **A disk referenced by a snapshot cannot be detached or destroyed** without force. This is a Parallels Desktop restriction, not an API choice — see [Removing a Device](/prl-devops-service/docs/devops/vm-devices/remove/#disks-referenced-by-a-snapshot).
+- **You do not choose device names.** Parallels assigns the lowest free name (`hdd1`, `net0`, …) and names are **recycled** after a delete, so `hdd1` today may be a different disk tomorrow. Identify devices like this:
+
+  | Device | Identify it by |
+  |---|---|
+  | hdd, cdrom | `image` (the path) |
+  | net | `mac` |
+  | sound, usb | the name never changes (one per VM) |
+
+- **A disk referenced by a snapshot cannot be detached or destroyed** without force. This is a Parallels Desktop restriction, not an API choice. See [Removing a Device](/prl-devops-service/docs/devops/vm-devices/remove/#disks-referenced-by-a-snapshot).
 
 ## Endpoints
 
-All operations exist on the host and are mirrored on the orchestrator (which forwards to the host and returns its answer unchanged):
+All operations exist on the host and are mirrored on the orchestrator, which forwards to the host and returns its answer unchanged. `{id}` is a VM id or name; `{name}` is a device name such as `hdd1`.
 
-| Operation | Host | Orchestrator (both families) |
+| Operation | Method | Host path | Required claim |
+|---|---|---|---|
+| List devices | `GET` | `/v2/machines/{id}/devices` | `LIST_VM` |
+| Get one device | `GET` | `/v2/machines/{id}/devices/{name}` | `LIST_VM` |
+| Add | `POST` | `/v2/machines/{id}/devices` | `UPDATE_VM` |
+| Modify | `PATCH` | `/v2/machines/{id}/devices/{name}` | `UPDATE_VM` |
+| Remove | `DELETE` | `/v2/machines/{id}/devices/{name}` | `UPDATE_VM` |
+| Connect | `POST` | `/v2/machines/{id}/devices/{name}/connect` | `UPDATE_VM` |
+| Disconnect | `POST` | `/v2/machines/{id}/devices/{name}/disconnect` | `UPDATE_VM` |
+
+On the orchestrator, every row above exists under two route families:
+
+| Family | Path prefix | How the host is chosen |
 |---|---|---|
-| List / get | `GET /v2/machines/{id}/devices[/{name}]` | `GET /v2/orchestrator/machines/{id}/devices[/{name}]` · `GET /v2/orchestrator/hosts/{id}/machines/{vmId}/devices[/{name}]` |
-| Add | `POST /v2/machines/{id}/devices` | `POST /v2/orchestrator/machines/{id}/devices` · `POST /v2/orchestrator/hosts/{id}/machines/{vmId}/devices` |
-| Modify | `PATCH /v2/machines/{id}/devices/{name}` | same shape, both orchestrator families |
-| Remove | `DELETE /v2/machines/{id}/devices/{name}` | same shape, both orchestrator families |
-| Connect / disconnect | `POST /v2/machines/{id}/devices/{name}/connect` · `/disconnect` | same shape, both orchestrator families |
+| By VM | `/v2/orchestrator/machines/{id}/devices` | resolved from the VM |
+| By host and VM | `/v2/orchestrator/hosts/{id}/machines/{vmId}/devices` | the host you name; the VM must be on it |
+
+The orchestrator routes use the orchestrator claims `LIST` (reads) and `UPDATE` (writes).
 
 Machine-readable reference: the [REST API reference](/prl-devops-service/docs/devops/restapi/) generated from the OpenAPI (swagger) document lists every request and response schema.
