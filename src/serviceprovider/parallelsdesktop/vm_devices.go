@@ -193,7 +193,7 @@ func (s *ParallelsService) AddVmDevice(ctx basecontext.ApiContext, vmID string, 
 // PatchVmDevice PATCH /v2/machines/{id}/devices/{name}.
 func (s *ParallelsService) PatchVmDevice(ctx basecontext.ApiContext, vmID, name string, req models.VmDevicePatchRequest) (*models.VmDeviceMutationResponse, error) {
 	if !vmDeviceName.MatchString(name) {
-		return nil, deviceErr(models.DeviceSlugInvalidRequest, 400, name, "invalid device name %s", name)
+		return nil, deviceErr(models.DeviceSlugNotFound, 404, name, "device %s does not exist (G2: a name outside the prlctl naming scheme cannot exist)", name)
 	}
 	if err := req.Validate(); err != nil { // G1
 		return nil, deviceErr(models.DeviceSlugInvalidRequest, 400, "", "%s", errorMessage(err))
@@ -287,7 +287,7 @@ func (s *ParallelsService) PatchVmDevice(ctx basecontext.ApiContext, vmID, name 
 // RemoveVmDevice DELETE /v2/machines/{id}/devices/{name}.
 func (s *ParallelsService) RemoveVmDevice(ctx basecontext.ApiContext, vmID, name string, q models.VmDeviceRemoveQuery) (*models.VmDeviceMutationResponse, error) {
 	if !vmDeviceName.MatchString(name) {
-		return nil, deviceErr(models.DeviceSlugInvalidRequest, 400, name, "invalid device name %s", name)
+		return nil, deviceErr(models.DeviceSlugNotFound, 404, name, "device %s does not exist (G2: a name outside the prlctl naming scheme cannot exist)", name)
 	}
 	if err := q.Validate(); err != nil {
 		return nil, deviceErr(models.DeviceSlugInvalidRequest, 400, "", "%s", errorMessage(err))
@@ -366,7 +366,7 @@ func (s *ParallelsService) RemoveVmDevice(ctx basecontext.ApiContext, vmID, name
 // ConnectVmDevice POST /v2/machines/{id}/devices/{name}/connect|disconnect.
 func (s *ParallelsService) ConnectVmDevice(ctx basecontext.ApiContext, vmID, name string, connect bool) (*models.VmDeviceMutationResponse, error) {
 	if !vmDeviceName.MatchString(name) {
-		return nil, deviceErr(models.DeviceSlugInvalidRequest, 400, name, "invalid device name %s", name)
+		return nil, deviceErr(models.DeviceSlugNotFound, 404, name, "device %s does not exist (G2: a name outside the prlctl naming scheme cannot exist)", name)
 	}
 	if _, err := s.resolveDeviceVm(ctx, vmID); err != nil {
 		return nil, err

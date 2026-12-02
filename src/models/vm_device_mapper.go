@@ -124,7 +124,7 @@ func hardwareDevicesOfType(h Hardware, deviceType string) []VmDevice {
 	case VmDeviceTypeHdd:
 		return mapDevices(h.Hdds, func(name string, d Hdd) VmDevice {
 			device := VmDevice{Name: name, Type: VmDeviceTypeHdd, Enabled: d.Enabled,
-				Port: d.Port, Image: d.Image, DiskType: VmDiskTypeFromRead(d.Type)}
+				Port: d.Port, Image: d.Image, DiskType: VmDiskTypeFromRead(d.Type), State: d.State}
 			if size, ok := VmDeviceSizeFromRead(d.Size); ok {
 				device.SizeMB = size
 			}

@@ -141,6 +141,23 @@ func TestDeviceGuards(t *testing.T) {
 			},
 			wantCode: 409, wantSlug: models.DeviceSlugImageInUse, wantDescripti: "other as hdd0",
 		},
+		{ // G5 includes the target VM itself (E4: prlctl only says "Failed to configure")
+			name: "hdd image already attached to the same VM",
+			mutateStore: func(st *deviceStore) {
+				vm, _ := st.get("qa-1")
+				var extra models.Hdd
+				if err := json.Unmarshal([]byte(`{"enabled":true,"port":"sata:2","image":"`+realHdd+`","type":"expanded","size":"1024Mb"}`), &extra); err != nil {
+					t.Fatal(err)
+				}
+				vm.Hardware.Hdds["hdd1"] = extra
+				st.set("qa-1", vm)
+			},
+			op: func(s *ParallelsService) error {
+				_, err := s.AddVmDevice(createTestContext(), "qa-1", models.VmDeviceAddRequest{Type: "hdd", Hdd: &models.VmDeviceHddAdd{Image: realHdd}})
+				return err
+			},
+			wantCode: 409, wantSlug: models.DeviceSlugImageInUse, wantDescripti: "this virtual machine",
+		},
 		{ // G5 does not apply to ISOs
 			name: "shared ISO is legitimate (no scan block, op reaches prlctl)",
 			mutateStore: func(st *deviceStore) {

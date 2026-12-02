@@ -10,7 +10,7 @@
 # consults prlctl directly, so it is a Mac-only script by nature.
 # Assumes qa-1 / qa-2 are throwaway clones (Parallels VMs) and Parallels Desktop is up.
 
-QA_LIB_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+QA_LIB_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)   # $0 covers `source` from zsh, where BASH_SOURCE is empty
 REPO_ROOT=$(cd "$QA_LIB_DIR/../.." && pwd)
 
 : "${HOST_API:=http://127.0.0.1:5090/api}"        # host module (developer/config/host.yaml API_PORT)
@@ -54,14 +54,14 @@ dv() {
   REQ_OUT=$QA_LAST req "$m" "$base$p" "$t" "$b"
 }
 
-jq_get() { jq -r "$1 // empty" "$QA_LAST" 2>/dev/null; }          # jq_get '.device.name'
+jq_get() { jq -r "($1) | if . == null then empty else . end" "$QA_LAST" 2>/dev/null; }          # jq_get '.device.name'
 jq_has() { jq -e "$1" "$QA_LAST" >/dev/null 2>&1; }                # jq_has '.stack[0].error=="not_found"'
 body_head() { head -c 400 "$QA_LAST" 2>/dev/null; }
 
 # ---- prlctl (the QA box IS the host) ----
 
-prl_field() { prlctl list "$1" --json 2>/dev/null | jq -r "$2 // empty"; }   # prl_field qa-1 .State
-prl_vm_exists() { prlctl list --json 2>/dev/null | jq -e --arg n "$1" 'if type=="array" then . else .[]? end | select((.Name // .name)==$n)' >/dev/null 2>&1; }
+prl_field() { prlctl list "$1" -i --json 2>/dev/null | jq -r "(if type==\"array\" then .[0] else . end) | $2 // empty"; }   # prl_field qa-1 .State
+prl_vm_exists() { prlctl list --json -a 2>/dev/null | jq -e --arg n "$1" '(if type=="array" then .[] else . end) | select((.Name // .name)==$n)' >/dev/null 2>&1; }
 vm_home() { prl_field "$1" '.Home'; }
 prl_hardware_dump() { prlctl list "$1" -i --json 2>/dev/null; }   # land it in $QA_TMP for the record
 
@@ -81,9 +81,9 @@ track()    { CREATED_DEVICES="$CREATED_DEVICES $1"; }
 
 # snapshot shorthands (v1 API — the feature reuses the existing snapshots surface)
 snap_take() { dv POST "/v1/machines/$VM/snapshots" "$(jq -nc --arg n "$1" '{snapshot_name:$n}')"; }
-snap_list() { dv GET  "/v1/machines/$VM/snapshots"; jq -r '..|objects|select(.snapshot_name!=null)|.snapshot_id // .id' "$QA_LAST" 2>/dev/null; }
-snap_ids_by_name() { dv GET "/v1/machines/$VM/snapshots"; jq -r --arg n "$1" '..|objects|select(.snapshot_name==$n)|.snapshot_id // .id' "$QA_LAST" 2>/dev/null; }
-snap_delete() { dv DELETE "/v1/machines/$VM/snapshots/$1"; }
+snap_list() { prlctl snapshot-list "$VM" -j 2>/dev/null | jq -r 'keys[]'; }   # prlctl, not the v1 list: that one reads a DB mirror that can be empty
+snap_ids_by_name() { prlctl snapshot-list "$VM" -j 2>/dev/null | jq -r --arg n "$1" 'to_entries[]|select(.value.name==$n)|.key'; }
+snap_delete() { prlctl snapshot-delete "$VM" -i "$1" >/dev/null 2>&1; }
 
 # ---- state control ----
 

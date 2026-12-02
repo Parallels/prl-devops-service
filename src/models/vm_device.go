@@ -61,7 +61,7 @@ type VmDevice struct {
 	Input         string `json:"input,omitempty"`          // sound
 	Socket        string `json:"socket,omitempty"`         // serial
 	SocketMode    string `json:"socket_mode,omitempty"`    // serial
-	State         string `json:"state,omitempty"`          // cdrom, serial, fdd
+	State         string `json:"state,omitempty"`          // hdd (only when pending), cdrom, serial, fdd
 }
 
 // VmDeviceList is the GET /devices body.
@@ -76,7 +76,7 @@ type RemovedDevice struct {
 	Name         string `json:"name"`
 	Type         string `json:"type"`
 	Image        string `json:"image,omitempty"`
-	ImageDeleted bool   `json:"image_deleted,omitempty"`
+	ImageDeleted bool   `json:"image_deleted"`
 }
 
 // VmDeviceMutationResponse is returned by POST/PATCH/DELETE/connect/disconnect

@@ -86,7 +86,7 @@ QA is the last gate before the docs are published, so it also checks the docs ag
 | D1.1 | `make generate-all-docs`, then `git diff --stat` | the diff touches only `src/docs/{docs.go,swagger.json,swagger.yaml}`, `docs/docs/devops/restapi/reference/machines/index.md` (+ `orchestrator/index.md`) and `docs/Parallels_Desktop_API.postman_collection.json`; **no unrelated churn** |
 | D1.2 | search the regenerated `machines/index.md` and `orchestrator/index.md` for `/v2/machines/{id}/devices` and both `/v2/orchestrator/...` families | all six host routes and the orchestrator mirrors are listed with correct method, path, summary |
 | D1.3 | open `swagger.json` / the swagger UI served by the host | v1 **and** v2 paths both present; the v1 `/set` entry unchanged |
-| D1.4 | `grep -c '/v2/' docs/Parallels_Desktop_API.postman_collection.json` | > 0, requests importable |
+| D1.4 | `grep -c '"v2"' docs/Parallels_Desktop_API.postman_collection.json` (Postman stores the path as segments, so `/v2/` never appears literally) | > 0, requests importable |
 | D1.5 | if D1.2 fails | the generator in `src/api_documentation/` skips `/v2` → file a bug / fix the generator (**never hand-edit generated pages**), then re-run |
 
 ### D2 — Guide pages render and link correctly

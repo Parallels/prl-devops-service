@@ -280,14 +280,18 @@ func (s *ParallelsService) guardImageNotAttached(ctx basecontext.ApiContext, vmI
 	}
 	target := canonicalImagePath(image)
 	for _, other := range vms {
-		if other.ID == vmID || other.Name == vmID {
-			continue
-		}
+		// The target VM is scanned too: prlctl rejects the same image twice on
+		// one VM only with a bare "Failed to configure" (E4), so the guard
+		// must name it instead of letting it surface as a 500.
+		self := other.ID == vmID || other.Name == vmID
 		for name, h := range other.Hardware.Hdds {
 			if h.Image != "" && canonicalImagePath(h.Image) == target {
 				host := other.Name
 				if host == "" {
 					host = other.ID
+				}
+				if self {
+					host = host + " (this virtual machine)"
 				}
 				msg := image + " is attached to virtual machine " + host + " as " + name
 				return deviceErr(models.DeviceSlugImageInUse, 409, msg, "%s", msg)

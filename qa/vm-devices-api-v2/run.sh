@@ -133,16 +133,16 @@ case_S8() {
   case_begin S8 "plain detach of a snapshot-referenced disk: 409 snapshot_in_use naming the snapshot (F5)"
   reset_devices; ensure_stopped "$VM" || return
   local code
-  d_add "$HDD128" >/dev/null; local d=$(jq_get .device.name)
+  d_add "$HDD128" >/dev/null; local dev=$(jq_get .device.name)
   snap_take qa-snap-s8 >/dev/null
-  code=$(d_del "$d")
+  code=$(d_del "$dev")
   ck "409 (got $code)" '[ "$code" = 409 ]'
   ck "slug snapshot_in_use" 'slug_is snapshot_in_use'
   ck "snapshot named in stack[0].description" 'jq_get .stack[0].description | grep -q qa-snap-s8'
   d_list >/dev/null
-  ck "VM config unchanged — disk still attached" 'jq -r ".devices[]?.name" "$QA_LAST" | grep -qx "$d"'
+  ck "VM config unchanged — disk still attached" 'jq -r ".devices[]?.name" "$QA_LAST" | grep -qx "$dev"'
   snap_delete "$(snap_ids_by_name qa-snap-s8 | head -1)" >/dev/null
-  d_del "$d?image=destroy" >/dev/null
+  d_del "$dev?image=destroy" >/dev/null
   case_end
 }
 
@@ -173,7 +173,7 @@ case_S10() {
   ck "with confirm: 200 (got $code)" '[ "$code" = 200 ]'
   ck "bundle deleted: $img" '[ ! -e "$img" ]'
   dv GET "/v1/machines/$VM/snapshots" >/dev/null
-  ck "snapshot still listed after destroy_force" 'jq -r '..|objects|.snapshot_name? // empty' "$QA_LAST" | grep -q qa-snap-s10'
+  ck "snapshot still listed after destroy_force" "snap_ids_by_name qa-snap-s10 | grep -q ."
   note "restorability of that snapshot is an Extra (plan §11) — try a revert manually"
   snap_delete "$(snap_ids_by_name qa-snap-s10 | head -1)" >/dev/null
   case_end
@@ -434,12 +434,19 @@ case_R35() {
 
 case_R36() {
   case_begin R36 "patch net adapter on a running VM: accepted, no restart notice"
-  ensure_running "$VM" || return
+  # a NIC cannot be added on a running VM (R32) and reset_devices removes net0,
+  # so add one while stopped, then start the VM
+  ensure_stopped "$VM" || return
   local net code
-  d_add '{"type":"net","net":{"net_type":"shared"}}' >/dev/null; net=$(jq_get .device.name)
+  d_add '{"type":"net","net":{"net_type":"shared"}}' >/dev/null; net=$(jq_get .device.name); track "$net"
+  ensure_running "$VM" || return
   code=$(d_patch "$net" '{"net":{"adapter_type":"e1000"}}')
   ck "200 (got $code)" '[ "$code" = 200 ]'
-  ck "requires_restart not true" '[ "$(jq_get .requires_restart)" != "true" ]'
+  # prlctl prints its restart notice for ANY set while the VM has pending restart-only
+  # changes, so "no notice" is only expected on a clean VM. The contract (F10) is that
+  # requires_restart mirrors the notice exactly: never synthesised, never dropped.
+  ck "requires_restart mirrors prlctl's notice" 'jq_has "(.requires_restart // false) == ((.warnings // []) | any(contains(\"take effect after you restart\")))"'
+  jq_has '.requires_restart == true' && note "prlctl printed a restart notice (VM has pending restart-only changes) — expected only after R30/R31"
   note "live NIC change inside the guest is NOT verified — record if observed"
   d_del "$net" >/dev/null
   case_end
@@ -574,7 +581,7 @@ case_D1() {
   ck "v1 /set entry still present (v1 unchanged)" 'grep -q "\"/v1/machines/{id}/set\"" "$src/swagger.json"'
   ck "machines reference lists the v2 devices routes" 'grep -q "anchor: /v2/machines/{id}/devices" "$ref/machines/index.md"'
   ck "orchestrator reference lists the v2 mirrors" 'grep -q "anchor: /v2/orchestrator" "$ref/orchestrator/index.md"'
-  ck "postman collection contains v2 requests" '[ "$(grep -c "/v2/" "$pm")" -gt 0 ]'
+  ck "postman collection contains v2 requests" 'grep -q "\"devices\"" "$pm" && grep -q "\"v2\"" "$pm"'
   case_end
 }
 

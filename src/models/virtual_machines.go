@@ -280,6 +280,7 @@ type Hdd struct {
 	Type          string `json:"type"`
 	Size          string `json:"size"`
 	OnlineCompact string `json:"online-compact"`
+	State         string `json:"state,omitempty"` // "disconnected" for a disk added while the VM runs (F10)
 }
 
 type Fdd struct {
