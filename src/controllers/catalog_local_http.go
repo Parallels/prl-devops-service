@@ -98,94 +98,94 @@ func RegisterCatalogLocalHttpHandlers(ctx basecontext.ApiContext, version string
 
 // DownloadLocalCatalogPackHandler streams a machine pack.
 //
-// @Summary		Downloads a catalog machine pack
-// @Description	Streams the pack of a catalog machine stored in this node's local catalog directory.
-// @Description	The identity comes from the URL; the file is derived from it, never supplied by the caller.
-// @Tags			Catalogs
-// @Produce		octet-stream
-// @Param			catalogId		path		string	true	"Catalog ID"
-// @Param			version			path		string	true	"Version"
-// @Param			architecture	path		string	true	"Architecture"
-// @Success		200				{file}		binary
-// @Success		206				{file}		binary
-// @Failure		400				{object}	models.ApiErrorResponse
-// @Failure		401				{object}	models.OAuthErrorResponse
-// @Failure		403				{object}	models.ApiErrorResponse
-// @Failure		404				{object}	models.ApiErrorResponse
-// @Security		ApiKeyAuth
-// @Security		BearerAuth
-// @Router			/v1/catalog/local/{catalogId}/{version}/{architecture}/pack [get]
+//	@Summary		Downloads a catalog machine pack
+//	@Description	Streams the pack of a catalog machine stored in this node's local catalog directory.
+//	@Description	The identity comes from the URL; the file is derived from it, never supplied by the caller.
+//	@Tags			Catalogs
+//	@Produce		octet-stream
+//	@Param			catalogId		path		string	true	"Catalog ID"
+//	@Param			version			path		string	true	"Version"
+//	@Param			architecture	path		string	true	"Architecture"
+//	@Success		200				{file}		binary
+//	@Success		206				{file}		binary
+//	@Failure		400				{object}	models.ApiErrorResponse
+//	@Failure		401				{object}	models.OAuthErrorResponse
+//	@Failure		403				{object}	models.ApiErrorResponse
+//	@Failure		404				{object}	models.ApiErrorResponse
+//	@Security		ApiKeyAuth
+//	@Security		BearerAuth
+//	@Router			/v1/catalog/local/{catalogId}/{version}/{architecture}/pack [get]
 func DownloadLocalCatalogPackHandler() restapi.ControllerHandler {
 	return serveLocalCatalogArtifact(localcatalog.ArtifactPack)
 }
 
 // DownloadLocalCatalogMetadataHandler streams a machine's metadata sidecar.
 //
-// @Summary		Downloads a catalog machine metadata file
-// @Description	Streams the metadata JSON of a catalog machine stored in this node's local catalog directory.
-// @Tags			Catalogs
-// @Produce		octet-stream
-// @Param			catalogId		path		string	true	"Catalog ID"
-// @Param			version			path		string	true	"Version"
-// @Param			architecture	path		string	true	"Architecture"
-// @Success		200				{file}		binary
-// @Success		206				{file}		binary
-// @Failure		400				{object}	models.ApiErrorResponse
-// @Failure		401				{object}	models.OAuthErrorResponse
-// @Failure		403				{object}	models.ApiErrorResponse
-// @Failure		404				{object}	models.ApiErrorResponse
-// @Security		ApiKeyAuth
-// @Security		BearerAuth
-// @Router			/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata [get]
+//	@Summary		Downloads a catalog machine metadata file
+//	@Description	Streams the metadata JSON of a catalog machine stored in this node's local catalog directory.
+//	@Tags			Catalogs
+//	@Produce		octet-stream
+//	@Param			catalogId		path		string	true	"Catalog ID"
+//	@Param			version			path		string	true	"Version"
+//	@Param			architecture	path		string	true	"Architecture"
+//	@Success		200				{file}		binary
+//	@Success		206				{file}		binary
+//	@Failure		400				{object}	models.ApiErrorResponse
+//	@Failure		401				{object}	models.OAuthErrorResponse
+//	@Failure		403				{object}	models.ApiErrorResponse
+//	@Failure		404				{object}	models.ApiErrorResponse
+//	@Security		ApiKeyAuth
+//	@Security		BearerAuth
+//	@Router			/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata [get]
 func DownloadLocalCatalogMetadataHandler() restapi.ControllerHandler {
 	return serveLocalCatalogArtifact(localcatalog.ArtifactMetadata)
 }
 
 // UploadLocalCatalogPackHandler publishes a machine pack.
 //
-// @Summary		Uploads a catalog machine pack
-// @Description	Stores a machine pack in this node's local catalog directory. The manifest must be
-// @Description	registered first, and X-Package-Checksum must carry the MD5 of the bytes sent.
-// @Tags			Catalogs
-// @Accept			octet-stream
-// @Produce		json
-// @Param			catalogId		path		string	true	"Catalog ID"
-// @Param			version			path		string	true	"Version"
-// @Param			architecture	path		string	true	"Architecture"
-// @Param			X-Package-Checksum	header	string	true	"MD5 checksum of the uploaded bytes"
-// @Success		200				{object}	models.ApiCommonResponse
-// @Failure		400				{object}	models.ApiErrorResponse
-// @Failure		403				{object}	models.ApiErrorResponse
-// @Failure		409				{object}	models.ApiErrorResponse
-// @Failure		413				{object}	models.ApiErrorResponse
-// @Failure		422				{object}	models.ApiErrorResponse
-// @Security		ApiKeyAuth
-// @Security		BearerAuth
-// @Router			/v1/catalog/local/{catalogId}/{version}/{architecture}/pack [put]
+//	@Summary		Uploads a catalog machine pack
+//	@Description	Stores a machine pack in this node's local catalog directory. The manifest must be
+//	@Description	registered first, and X-Package-Checksum must carry the MD5 of the bytes sent.
+//	@Tags			Catalogs
+//	@Accept			octet-stream
+//	@Produce		json
+//	@Param			catalogId			path		string	true	"Catalog ID"
+//	@Param			version				path		string	true	"Version"
+//	@Param			architecture		path		string	true	"Architecture"
+//	@Param			X-Package-Checksum	header		string	true	"MD5 checksum of the uploaded bytes"
+//	@Success		200					{object}	models.ApiCommonResponse
+//	@Failure		400					{object}	models.ApiErrorResponse
+//	@Failure		403					{object}	models.ApiErrorResponse
+//	@Failure		409					{object}	models.ApiErrorResponse
+//	@Failure		413					{object}	models.ApiErrorResponse
+//	@Failure		422					{object}	models.ApiErrorResponse
+//	@Security		ApiKeyAuth
+//	@Security		BearerAuth
+//	@Router			/v1/catalog/local/{catalogId}/{version}/{architecture}/pack [put]
 func UploadLocalCatalogPackHandler() restapi.ControllerHandler {
 	return storeLocalCatalogArtifact(localcatalog.ArtifactPack)
 }
 
 // UploadLocalCatalogMetadataHandler publishes a machine's metadata sidecar.
 //
-// @Summary		Uploads a catalog machine metadata file
-// @Description	Stores the metadata JSON of a catalog machine in this node's local catalog directory.
-// @Tags			Catalogs
-// @Accept			octet-stream
-// @Produce		json
-// @Param			catalogId		path		string	true	"Catalog ID"
-// @Param			version			path		string	true	"Version"
-// @Param			architecture	path		string	true	"Architecture"
-// @Param			X-Package-Checksum	header	string	true	"MD5 checksum of the uploaded bytes"
-// @Success		200				{object}	models.ApiCommonResponse
-// @Failure		400				{object}	models.ApiErrorResponse
-// @Failure		403				{object}	models.ApiErrorResponse
-// @Failure		409				{object}	models.ApiErrorResponse
-// @Failure		413				{object}	models.ApiErrorResponse
-// @Failure		422				{object}	models.ApiErrorResponse
-// @Security		ApiKeyAuth
-// @Security		BearerAuth
-// @Router			/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata [put]
+//	@Summary		Uploads a catalog machine metadata file
+//	@Description	Stores the metadata JSON of a catalog machine in this node's local catalog directory.
+//	@Tags			Catalogs
+//	@Accept			octet-stream
+//	@Produce		json
+//	@Param			catalogId			path		string	true	"Catalog ID"
+//	@Param			version				path		string	true	"Version"
+//	@Param			architecture		path		string	true	"Architecture"
+//	@Param			X-Package-Checksum	header		string	true	"MD5 checksum of the uploaded bytes"
+//	@Success		200					{object}	models.ApiCommonResponse
+//	@Failure		400					{object}	models.ApiErrorResponse
+//	@Failure		403					{object}	models.ApiErrorResponse
+//	@Failure		409					{object}	models.ApiErrorResponse
+//	@Failure		413					{object}	models.ApiErrorResponse
+//	@Failure		422					{object}	models.ApiErrorResponse
+//	@Security		ApiKeyAuth
+//	@Security		BearerAuth
+//	@Router			/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata [put]
 func UploadLocalCatalogMetadataHandler() restapi.ControllerHandler {
 	return storeLocalCatalogArtifact(localcatalog.ArtifactMetadata)
 }

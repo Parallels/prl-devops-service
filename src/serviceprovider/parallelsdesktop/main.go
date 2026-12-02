@@ -87,6 +87,12 @@ type ParallelsService struct {
 	// findSystemVms overrides the full-system GetVms scan used by
 	// findVmInCacheAndSystem in tests; nil means "use the real GetVms".
 	findSystemVms func(basecontext.ApiContext, string) ([]models.ParallelsVM, error)
+	// runPrlctl overrides execution of the v2 device commands (vm_devices.go)
+	// in tests; nil means "use the real helpers.ExecuteWithOutput".
+	runPrlctl func(basecontext.ApiContext, string, []string) (stdout, stderr string, exit int, err error)
+	// getVmLive overrides GetVmLive for the v2 device operations in tests;
+	// nil means "use the real s.GetVmLive".
+	getVmLive func(basecontext.ApiContext, string) (*models.ParallelsVM, error)
 	// ipPokeWorkers holds the cancel funcs of the per-VM IP poke workers (ip_worker.go).
 	ipPokeWorkers map[string]context.CancelFunc
 	// ipProbeWait / ipProbeNow are injectable timing hooks used by the IP poke
@@ -2290,6 +2296,19 @@ func (s *ParallelsService) SetVmDeviceOperation(ctx basecontext.ApiContext, vm *
 	case "set":
 		cmd.Args = append(cmd.Args, "--device-set", op.Value)
 		cmd.Args = append(cmd.Args, op.GetCmdArgs()...)
+	case "remove":
+		// Never op.GetCmdArgs() here: remove is built from the strict
+		// allow-list in vm_devices_v1.go so no unrelated prlctl flag can ride
+		// along. Options are free-form passthrough and mean nothing for a
+		// removal — reject them outright.
+		if len(op.Options) > 0 {
+			return errors.NewWithCode("options are not allowed on device remove", 400)
+		}
+		delArgs, err := buildV1DeviceDelArgs(op.Value, op.Flags)
+		if err != nil {
+			return err
+		}
+		cmd.Args = append(cmd.Args, delArgs...)
 	case "connect":
 		cmd.Args = append(cmd.Args, "--device-connect", op.Value)
 	case "disconnect":

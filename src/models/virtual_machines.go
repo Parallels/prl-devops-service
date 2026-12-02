@@ -117,12 +117,13 @@ type Hardware struct {
 	Nets        map[string]Net             `json:"-"`
 	Sounds      map[string]Sound           `json:"-"`
 	Fdds        map[string]Fdd             `json:"-"`
+	Serials     map[string]SerialPort      `json:"-"`
 	Extras      map[string]json.RawMessage `json:"-"`
 }
 
 // hardwareDeviceKey matches the dynamic prlctl device keys (hdd0, cdrom1,
-// net0, sound0, fdd0, ...).
-var hardwareDeviceKey = regexp.MustCompile(`^(hdd|cdrom|net|sound|fdd)[0-9]+$`)
+// net0, sound0, fdd0, serial0, ...).
+var hardwareDeviceKey = regexp.MustCompile(`^(hdd|cdrom|net|serial|sound|fdd)[0-9]+$`)
 
 // UnmarshalJSON decodes the flat prlctl hardware object: the known scalar
 // groups (cpu, memory, video, memory_quota, usb) fill their typed fields,
@@ -187,6 +188,15 @@ func (h *Hardware) UnmarshalJSON(data []byte) error {
 						h.Nets = map[string]Net{}
 					}
 					h.Nets[key] = device
+				case "serial":
+					var device SerialPort
+					if err := json.Unmarshal(value, &device); err != nil {
+						return err
+					}
+					if h.Serials == nil {
+						h.Serials = map[string]SerialPort{}
+					}
+					h.Serials[key] = device
 				case "sound":
 					var device Sound
 					if err := json.Unmarshal(value, &device); err != nil {
@@ -241,6 +251,9 @@ func (h Hardware) MarshalJSON() ([]byte, error) {
 	for key, device := range h.Sounds {
 		out[key] = device
 	}
+	for key, device := range h.Serials {
+		out[key] = device
+	}
 	for key, device := range h.Fdds {
 		out[key] = device
 	}
@@ -267,6 +280,7 @@ type Hdd struct {
 	Type          string `json:"type"`
 	Size          string `json:"size"`
 	OnlineCompact string `json:"online-compact"`
+	State         string `json:"state,omitempty"` // "disconnected" for a disk added while the VM runs (F10)
 }
 
 type Fdd struct {
@@ -281,6 +295,19 @@ type Net struct {
 	Type    string `json:"type"`
 	MAC     string `json:"mac"`
 	Card    string `json:"card"`
+}
+
+// SerialPort is a prlctl serial device (serial0..n). Field names follow the
+// observed Hardware JSON (`enabled`, `output`, `state`, experiments E13);
+// `socket`/`socket_mode` follow the prlctl option spelling and stay empty
+// for file-backed ports (omitempty keeps the re-encoded bytes of such a
+// device identical to what prlctl printed).
+type SerialPort struct {
+	Enabled    bool   `json:"enabled"`
+	Output     string `json:"output,omitempty"`
+	Socket     string `json:"socket,omitempty"`
+	SocketMode string `json:"socket_mode,omitempty"`
+	State      string `json:"state,omitempty"`
 }
 
 type Sound struct {

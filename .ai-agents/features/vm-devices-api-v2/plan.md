@@ -176,6 +176,30 @@ Only v1 exists (`startup/api.go:19`; `RegisterV1Handlers` in `controllers/main.g
 default prefix (`GetFullPathPrefix`). **Task 01 is a spike** to confirm: v2 routes register, swagger emits both, auth/claims middleware applies,
 no regression to v1. Fallback if costly: `/v1/machines/{id}/devices` with the same design.
 
+### Spike 01 findings (2026-12-01, swag v1.16.4, verified by `controllers/machines_devices_v2_test.go`)
+
+**Works — no fallback needed.** The spike shipped as the real skeleton: `WithVersion("Version 2","v2",false)` in `InitApi`,
+`RegisterV2Handlers` in `controllers/main.go` (host-gated, orchestrator gate lands with card 07), spike route
+`GET /v2/machines/{id}/devices-spike` with `LIST_VM_CLAIM` in `controllers/machines_devices_v2.go` (card 06 replaces it).
+
+| Question | Answer |
+|---|---|
+| `/api/v2/...` routes, v1 unchanged? | Yes. httptest through the real router: `/api/v2/machines/qa-1/devices-spike` → 401 unauthenticated (routed + guarded), unknown v2 path → 404, v1 `/api/v1/machines/{id}/set` still 401. |
+| Default prefix still v1? | Yes — `GetFullPathPrefix` ends `v1`. Only callers are commented-out code in `restapi/not_found.go`; swagger/health do not use it. |
+| Auth/claims on v2? | Identical chain: `Controller.Serve` routes v2 through the same `AddAuthorizedHandlerWithRolesAndClaims` adapters (auth-context → token → apikey → x-claims → end). No token → 401. Middleware is version-blind. |
+| Bare `/api/...` alias | `Controller.Serve` additionally registers versionless `<ApiPrefix>/<path>` for any versioned controller, **router-level only** (no second entry in `listener.Controllers`). v2 paths are collision-free (v1 never registers `/machines/{id}/devices…`), and registration order (v1 first) settles any future clash in v1's favour. **Card 06 keeps paths v1-free.** |
+| Swagger | `swag init -g main.go` emits `/v2/...` paths when annotated `@Router /v2/... [get]`; v1 paths unchanged. |
+| Orchestrator forwarding | `host.GetHost()` = schema://host:port + `PathPrefix` (self-registered hosts: `cfg.ApiPrefix()`, e.g. `/api` — `startup/main.go:318`). v1 forwards versionless paths and lands on the bare alias (`configure_host_virtual_machine.go:85`). Card 07: pass an explicit `/v2/...` segment after `GetHost()`, and normalise any version segment the operator baked into `PathPrefix` (`mappers/orchestrator.go:94` takes it from the registration URL path). |
+| Single-version assumptions in tests? | None — `restapi/controllers_test.go` builds its own version lists; whole `restapi` and `startup` suites green with the second version registered. |
+
+Gotchas for card 08 (generated docs): the committed `src/docs` had drifted from the annotations (the two `/v1/catalog/local/...` routes
+were missing) — regenerating includes that drift. `make generate-swagger` also runs `swag fmt`, which (v1.16.4) reformats annotations
+in `controllers/catalog_local_http.go`/`settings.go` and **then** breaks swag's `catalog_models` alias resolution; run `swag init` alone
+for this feature, or re-check the fmt step before the next release.
+
+Service-level `curl` checks (`make dev-local-up`) were not run in the dev sandbox (no docker); the httptest harness drives the real
+listener router and full middleware chain, and card 09 re-checks both prefixes end to end.
+
 ## 7. Decisions
 
 | # | Decision | Status |
@@ -190,7 +214,7 @@ no regression to v1. Fallback if costly: `/v1/machines/{id}/devices` with the sa
 | O8 | Deferred: physical passthrough (`--device`, `--passthr`), serial host port, IP/DHCP/gateway options on net | **Decided deferred** |
 | O9 | Per-VM mutex for mutations | **Decided yes** |
 | O10 | Refuse a hdd image already attached elsewhere; no override | **Decided** |
-| O11 | Path inputs: canonicalise always; **allow-list of roots** (VM home `.pvm`, owner's `~/Parallels`, configured dirs, the PD Tools ISO dir) | **OPEN — needs security review** before card 05 merges; default if unanswered: allow any absolute readable path that passes canonicalisation + extension check, and document it |
+| O11 | Path inputs: canonicalise always; **allow-list of roots** (VM home `.pvm`, owner's `~/Parallels`, configured dirs, the PD Tools ISO dir) | **ANSWERED (owner, 2026-12-01): default accepted** — no root restriction; absolute + `filepath.Clean` + `EvalSymlinks` + extension allow-list, documented in the guide. Re-openable by config later without API change |
 | O12 | Snapshot-blocked detach (customer scenario, F5): v2.0 returns 409 naming snapshots; **ask the PD team whether a supported detach-with-snapshots exists** | **OPEN, external** — owner needs to route to PD |
 | O13 | Removing the boot disk: warn only | **Decided** |
 | O14 | Refuse disk shrink; no override | **Decided** |

@@ -31,22 +31,23 @@ func (m *VirtualMachineGuestTools) Diff(source VirtualMachineGuestTools) bool {
 // and identical to prlctl output (old rows written with the fixed slots
 // parse unchanged).
 type VirtualMachineHardware struct {
-	CPU         VirtualMachineCPU              `json:"cpu"`
-	Memory      VirtualMachineMemory           `json:"memory"`
-	Video       VirtualMachineVideo            `json:"video"`
-	MemoryQuota VirtualMachineMemoryQuota      `json:"memory_quota"`
-	USB         VirtualMachineExpiration       `json:"usb"`
-	Hdds        map[string]VirtualMachineHdd   `json:"-"`
-	CdRoms      map[string]VirtualMachineCdrom `json:"-"`
-	Nets        map[string]VirtualMachineNet   `json:"-"`
-	Sounds      map[string]VirtualMachineSound `json:"-"`
-	Fdds        map[string]VirtualMachineFdd   `json:"-"`
-	Extras      map[string]json.RawMessage     `json:"-"`
+	CPU         VirtualMachineCPU               `json:"cpu"`
+	Memory      VirtualMachineMemory            `json:"memory"`
+	Video       VirtualMachineVideo             `json:"video"`
+	MemoryQuota VirtualMachineMemoryQuota       `json:"memory_quota"`
+	USB         VirtualMachineExpiration        `json:"usb"`
+	Hdds        map[string]VirtualMachineHdd    `json:"-"`
+	CdRoms      map[string]VirtualMachineCdrom  `json:"-"`
+	Nets        map[string]VirtualMachineNet    `json:"-"`
+	Sounds      map[string]VirtualMachineSound  `json:"-"`
+	Fdds        map[string]VirtualMachineFdd    `json:"-"`
+	Serials     map[string]VirtualMachineSerial `json:"-"`
+	Extras      map[string]json.RawMessage      `json:"-"`
 }
 
 // hardwareDeviceKey matches the dynamic prlctl device keys (hdd0, cdrom1,
-// net0, sound0, fdd0, ...).
-var hardwareDeviceKey = regexp.MustCompile(`^(hdd|cdrom|net|sound|fdd)[0-9]+$`)
+// net0, sound0, fdd0, serial0, ...).
+var hardwareDeviceKey = regexp.MustCompile(`^(hdd|cdrom|net|serial|sound|fdd)[0-9]+$`)
 
 // UnmarshalJSON decodes the flat prlctl hardware object: the known scalar
 // groups (cpu, memory, video, memory_quota, usb) fill their typed fields,
@@ -111,6 +112,15 @@ func (m *VirtualMachineHardware) UnmarshalJSON(data []byte) error {
 						m.Nets = map[string]VirtualMachineNet{}
 					}
 					m.Nets[key] = device
+				case "serial":
+					var device VirtualMachineSerial
+					if err := json.Unmarshal(value, &device); err != nil {
+						return err
+					}
+					if m.Serials == nil {
+						m.Serials = map[string]VirtualMachineSerial{}
+					}
+					m.Serials[key] = device
 				case "sound":
 					var device VirtualMachineSound
 					if err := json.Unmarshal(value, &device); err != nil {
@@ -163,6 +173,9 @@ func (m VirtualMachineHardware) MarshalJSON() ([]byte, error) {
 		out[key] = device
 	}
 	for key, device := range m.Sounds {
+		out[key] = device
+	}
+	for key, device := range m.Serials {
 		out[key] = device
 	}
 	for key, device := range m.Fdds {
@@ -225,6 +238,15 @@ func (m *VirtualMachineHardware) Diff(source VirtualMachineHardware) bool {
 	}
 	for key, device := range m.Sounds {
 		sourceDevice, ok := source.Sounds[key]
+		if !ok || device.Diff(sourceDevice) {
+			return true
+		}
+	}
+	if len(m.Serials) != len(source.Serials) {
+		return true
+	}
+	for key, device := range m.Serials {
+		sourceDevice, ok := source.Serials[key]
 		if !ok || device.Diff(sourceDevice) {
 			return true
 		}
@@ -433,6 +455,37 @@ func (m *VirtualMachineSound) Diff(source VirtualMachineSound) bool {
 		return true
 	}
 	if m.Mixer != source.Mixer {
+		return true
+	}
+
+	return false
+}
+
+// VirtualMachineSerial is a prlctl serial device (serial0..n), persisted in
+// the hardware JSON column exactly as the API type models.SerialPort
+// (see models/virtual_machines.go).
+type VirtualMachineSerial struct {
+	Enabled    bool   `json:"enabled"`
+	Output     string `json:"output,omitempty"`
+	Socket     string `json:"socket,omitempty"`
+	SocketMode string `json:"socket_mode,omitempty"`
+	State      string `json:"state,omitempty"`
+}
+
+func (m *VirtualMachineSerial) Diff(source VirtualMachineSerial) bool {
+	if m.Enabled != source.Enabled {
+		return true
+	}
+	if m.Output != source.Output {
+		return true
+	}
+	if m.Socket != source.Socket {
+		return true
+	}
+	if m.SocketMode != source.SocketMode {
+		return true
+	}
+	if m.State != source.State {
 		return true
 	}
 

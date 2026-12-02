@@ -17,6 +17,9 @@ func InitApi() *restapi.HttpListener {
 	listener.Options.ApiPrefix = cfg.ApiPrefix()
 	listener.Options.HttpPort = cfg.ApiPort()
 	listener.WithVersion("Version 1", "v1", true)
+	// v1 stays the default version: Controller.Serve registers v1 handlers under
+	// the bare prefix too, so only /api/v2/... is added by this version.
+	listener.WithVersion("Version 2", "v2", false)
 
 	if cfg.TlsEnabled() {
 		listener.Options.EnableTLS = true
@@ -36,6 +39,7 @@ func InitApi() *restapi.HttpListener {
 	listener.AddJsonContent().AddLogger().AddHealthCheck()
 	listener.WithPublicUserRegistration()
 	_ = controllers.RegisterV1Handlers(ctx)
+	_ = controllers.RegisterV2Handlers(ctx)
 
 	return listener
 }

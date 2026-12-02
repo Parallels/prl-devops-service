@@ -67,3 +67,22 @@ func RegisterV1Handlers(ctx basecontext.ApiContext) error {
 
 	return nil
 }
+
+// RegisterV2Handlers registers the resource-style v2 API. v1 keeps its exact
+// behaviour and stays the default version (see startup/api.go): a v2 route
+// lives under /api/v2/..., and Controller.Serve also gives it the bare
+// /api/... alias, which is collision-free because v2 only adds paths v1
+// never registered.
+func RegisterV2Handlers(ctx basecontext.ApiContext) error {
+	version := "v2"
+	if config.Get().IsModuleEnabled(constants.HOST_MODE) {
+		registerVirtualMachineDevicesV2Handlers(ctx, version)
+	}
+	if config.Get().IsOrchestrator() {
+		// Orchestrator mirrors (/v2/orchestrator/...) forward to the host's
+		// v2 route and return its answer unchanged.
+		registerOrchestratorDevicesV2Handlers(ctx, version)
+	}
+
+	return nil
+}

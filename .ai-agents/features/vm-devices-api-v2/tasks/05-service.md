@@ -59,6 +59,10 @@ Errors are `*errors.SystemError` with the HTTP code and slug from plan §3.5 (`e
 
 `ParallelsService` keeps cached VM data (`GetCachedVms`, event monitor `event_monitor.go`). v1 `ConfigureVm` does nothing explicit after a change. **Find out** whether a config change reaches the cache/orchestrator mirror by itself (event) and, if not, how `ConfigureVm` callers cope; do the same here and document the result in this card. Do not add a new invalidation mechanism without asking.
 
+### Answer (card 05, 2026-12-01)
+
+Config changes **do** reach the cache by themselves: Parallels Desktop publishes `vm_config_changed` on `prlctl --monitor-events`, `processVmConfigChanged` → `queueVmForSync` → debounce worker → `syncVmTask` re-reads the VM live and calls `updateVmInCache`. The "Two-Stage Shield" (`inFlight`/`cooldown`) only drops echoes of commands the service itself marks busy — `s.inFlight` is set exclusively by the debounce worker itself (`event_monitor.go:483`), not by prlctl executions, so v1's `ConfigureVm`/`SetVmDeviceOperation` and the v2 device ops alike never self-suppress their own events. The periodic `startAutoCacheRefresh` loop is the backstop. v2 does exactly what `ConfigureVm` callers do — **nothing explicit** — and additionally always answers from live `GetVmLive` re-reads, so a response never waits on the cache. No new invalidation added.
+
 ## Testing seam
 
 Add one injectable field to `ParallelsService`, in the style of `findSystemVms` / `ipProbeAttempt` (`main.go:86-98`):

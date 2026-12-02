@@ -152,6 +152,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - deprecated: **legacy JSON data layer (`src/data` engine + `JsonDatabase`)** is deprecated and scheduled for removal in v1.3.0 (#426, feature #417). Default storage is now GORM-backed: SQLite (`DB_TYPE=sqlite`, file `prl-devops.db`) or PostgreSQL (`DB_TYPE=postgres` + `DB_DSN`). Existing `data.json` files are migrated automatically on first start (#424) and become frozen source-of-past. `DB_TYPE=legacy` remains available until v1.3.0 as a documented escape hatch; using it logs a deprecation warning at startup. See the configuration & upgrade guides (#427 docs) for details.
 
+- feat: **v2 device DTOs, enums and the `Hardware` → device mapper** land ahead of the v2 endpoints.
+  `models/vm_device.go` carries the request/response shapes with boundary validation (type discriminator,
+  one-of fields, enums, MAC/path syntax), `models/vm_device_mapper.go` is the single place reconciling
+  request spellings with prlctl's read-backs (`host`→`host_only`, `expanded`→`expand`, `card`→`adapter_type`),
+  and `Hardware` now models `serial0..n` as a typed `Serials` map instead of leaving it in the untyped
+  `Extras` bucket. The `GET /v1/machines` output is unchanged byte-for-byte for a VM with a serial port:
+  the typed device re-encodes to exactly the keys prlctl printed (verified per device key against the
+  measured Hardware fixture in `.ai-agents/features/vm-devices-api-v2/experiments.md`), and unknown device
+  keys still pass through `Extras` verbatim.
+
+- fix: **`device/remove` on `PUT /v1/machines/{id}/set` no longer fails with `invalid operation remove`.** Request validation always accepted it and `SetVmDeviceOperation` never had the case, so the operation was unreachable (the reported blocker for detaching a disk). `op.Value` names the device (`hdd1`, `net1`, `cdrom1`, `usb`, …) and the request `flags` select the image mode — `detach-only` (default, image kept), `destroy-image`, `destroy-image-force`; any other flag, a second image flag or any `options` is a 400, and the argv is built from that allow-list only, never from the free-form passthrough, so no unrelated prlctl flag can ride along. `device/connect` is also accepted by validation now — it was already handled and rejected by validation alone. Only requests that answered an error before behave differently.
+
+- feat: **virtual machine devices get a typed, validating API under `/v2`**, the first routes of the new version
+  (v1 stays and is unchanged). `GET/POST /v2/machines/{id}/devices`, `GET/PATCH/DELETE …/devices/{name}` and
+  `POST …/devices/{name}/connect|disconnect` manage disks, CD/DVD drives, network adapters, serial ports, sound
+  and the USB controller through typed request bodies validated before anything reaches Parallels Desktop — and
+  every mutation answers with what actually happened: the device as Parallels assigned it (names are Parallels'
+  to give, and they are recycled), the boot order after the operation, and a restart notice only when Parallels
+  itself gives one. The dangerous things Parallels accepts silently are refused by the API instead: shrinking a
+  disk, and attaching one disk image to two VMs. Disks referenced by a snapshot cannot be detached or destroyed
+  except with an explicit `image=destroy_force&confirm=<name>`, which says so in the response contract. Errors
+  carry a machine-readable slug in `stack[0].error` (`snapshot_in_use`, `image_in_use`, `vm_running`,
+  `restart_required`, …) with the data — snapshot names, image paths — beside it. Both orchestrator families
+  (`/v2/orchestrator/machines/{id}/…`, `/v2/orchestrator/hosts/{id}/machines/{vmId}/…`) forward to the host's
+  route and return its answer unchanged, so a 409 from the host reads the same from either side. The guide
+  section [Managing VM Devices](/prl-devops-service/docs/devops/vm-devices/) documents what works and what does
+  not, with the evidence level per operation, verified against Parallels Desktop `prlctl` 27.1.0 (58756);
+  [Behaviour and Limits](/prl-devops-service/docs/devops/vm-devices/behavior-and-limits/) is its reference.
+
 ## [1.1.9] - 2026-11-12
 
 - fix: ensure archive entry names are relative and handle leading separators

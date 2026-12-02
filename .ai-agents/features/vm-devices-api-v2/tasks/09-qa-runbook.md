@@ -7,6 +7,30 @@ Setup: host module enabled, a throwaway VM `qa-1` (clone of a small VM), a secon
 
 Record results in this file (command, status, body, what `prlctl list -i --json` showed). Every row is pass/fail.
 
+## How to run (prepared 2026-12-01)
+
+The rows below are automated by the QA suite at **`qa/vm-devices-api-v2/`** (same layout as
+`qa/vm-placement-reservations/`): `qa-runbook.md` is the human-facing runbook, `run.sh` runs
+every row (status + slug + shape assertions, `.pvm` filesystem checks, prlctl cross-checks),
+`lib.sh` provides the helpers so any row can also be driven by hand. Its preconditions table,
+case meanings, side effects and SKIP semantics live in
+[`qa/vm-devices-api-v2/qa-runbook.md`](../../qa/vm-devices-api-v2/qa-runbook.md) — read that;
+this card stays the place to **record** results.
+
+```bash
+export ISO=/absolute/path/to.tools.iso                     # required
+export TOK=<token with LIST_VM+UPDATE_VM>                   # or ROOT_PASSWORD in developer/config/host.yaml
+qa/vm-devices-api-v2/run.sh                                 # A0 gate + S* + R* + O*(needs ORCH_HOST_ID) + D1/D2
+export ORCH_HOST_ID=<registered host name>                   # enables the O* orchestrator rows
+RUN_S20=1 qa/vm-devices-api-v2/run.sh S20                    # boot-disk round trip (opt-in, destructive)
+QA_LIVE_CONNECT=1 qa/vm-devices-api-v2/run.sh R37            # live connect/disconnect (restarts qa-1)
+```
+
+Rows needing eyes print `note` lines (S22 bridged read-back, R35/R36 guest visibility, R37's
+two codes, S10 leftover-snapshot revert, S20 boot) — record those by hand, then sign off D3/D4.
+
+**Documentation checks (D1–D4) — already-assisted state at handoff:** D1.2/D1.4 were verified at handoff against the committed generated files (`machines/index.md` + `orchestrator/index.md` list all `/v2` device routes; the Postman collection contains the 14 device requests; the reference pages were regenerated with `scripts/generate-postman.sh` + `go run src/api_documentation/api_generate.go`). The generator output additionally carries pre-existing un-generated swagger entries (the catalog HTTP routes from #626/#627 were never regenerated into `restapi/reference/` — the whole committed set is consistent with the current swagger now). **`make build-docs` / `make serve-docs` need the Ruby/Jekyll toolchain (`cd docs && bundle install`), which is not installed on this machine** — D2 runs wherever the docs site is built. D1.1 (`make generate-all-docs`) additionally runs `swag fmt` across all annotations; if it churns unrelated files, re-generate with `../out/tools/swag init -g main.go` alone from `src/` instead (that is how the committed swagger was produced).
+
 ## Stopped VM
 
 | # | Request | Expect |
@@ -62,7 +86,7 @@ QA is the last gate before the docs are published, so it also checks the docs ag
 | D1.1 | `make generate-all-docs`, then `git diff --stat` | the diff touches only `src/docs/{docs.go,swagger.json,swagger.yaml}`, `docs/docs/devops/restapi/reference/machines/index.md` (+ `orchestrator/index.md`) and `docs/Parallels_Desktop_API.postman_collection.json`; **no unrelated churn** |
 | D1.2 | search the regenerated `machines/index.md` and `orchestrator/index.md` for `/v2/machines/{id}/devices` and both `/v2/orchestrator/...` families | all six host routes and the orchestrator mirrors are listed with correct method, path, summary |
 | D1.3 | open `swagger.json` / the swagger UI served by the host | v1 **and** v2 paths both present; the v1 `/set` entry unchanged |
-| D1.4 | `grep -c '/v2/' docs/Parallels_Desktop_API.postman_collection.json` | > 0, requests importable |
+| D1.4 | `grep -c '"v2"' docs/Parallels_Desktop_API.postman_collection.json` (Postman stores the path as segments, so `/v2/` never appears literally) | > 0, requests importable |
 | D1.5 | if D1.2 fails | the generator in `src/api_documentation/` skips `/v2` → file a bug / fix the generator (**never hand-edit generated pages**), then re-run |
 
 ### D2 — Guide pages render and link correctly

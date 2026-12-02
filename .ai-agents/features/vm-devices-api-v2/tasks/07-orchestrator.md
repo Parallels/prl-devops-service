@@ -37,3 +37,11 @@ Fake `apiclient` (or `httptest.Server` as host): each verb forwards the right me
 ## Done when
 
 `go test ./orchestrator/... ./controllers/... ./serviceprovider/apiclient/...` green; `make build`; manual: orchestrator + one host (`make dev-local-*`) — add/patch/remove an hdd on the throwaway VM through **both** route families and read it back with `GET`.
+
+### Findings (card 07, 2026-12-01)
+
+- Claims confirmed against the neighbours: `LIST_CLAIM` reads / `UPDATE_CLAIM` writes, both families — same as v1 `/set` (`controllers/orchestrator.go:181,301`).
+- Version segment: host registration stores `PathPrefix = cfg.ApiPrefix()` (no version), and `OrchestratorHost.GetHost()` returns an `http(s)` Host verbatim ignoring PathPrefix/Port — so `deviceV2BaseUrl` normalises explicitly: a trailing `vN` segment is replaced with `v2`, otherwise `/v2` is appended. v2 never rides the versionless alias.
+- Non-2xx fidelity: `apiclient.RequestData` decodes the host's `ApiErrorResponse` into `HttpClientServiceResponse.ApiError`; `deviceV2HostError` rebuilds it as a `SystemError` with the host's status, message and `Stack` (slug + description), so 409 `snapshot_in_use` round-trips with the snapshot names. Unreachable host → 502 SystemError.
+- `HttpClientServiceVerbPatch` already existed; only the `Patch()` convenience method was missing (added).
+- The manual two-family dev-local verification rides with the card-09 QA runbook (this machine has no Parallels Desktop); the runbook covers both families on one throwaway VM.

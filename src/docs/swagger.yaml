@@ -704,6 +704,12 @@ definitions:
         type: string
       host_id:
         type: string
+      machine_name:
+        description: |-
+          MachineName optionally names the VM the caller intends to create. With it
+          the pre-flight reports the same vm_name collision the create would refuse
+          on; without it the name check is simply not evaluated, as before.
+        type: string
       owner:
         type: string
       requirements:
@@ -1984,6 +1990,17 @@ definitions:
       user:
         type: string
     type: object
+  models.RemovedDevice:
+    properties:
+      image:
+        type: string
+      image_deleted:
+        type: boolean
+      name:
+        type: string
+      type:
+        type: string
+    type: object
   models.RenameVirtualMachineRequest:
     properties:
       current_name:
@@ -2218,6 +2235,11 @@ definitions:
       local_value:
         type: string
       managed_value:
+        type: string
+      node_value:
+        description: |-
+          NodeValue is the override addressed to this replica alone
+          (scope "node:<machine-id>"). Only the orchestrator view carries it.
         type: string
       orchestrator_value:
         type: string
@@ -2476,6 +2498,16 @@ definitions:
         type: boolean
       mac_vm_inventory_complete:
         type: boolean
+      machine_id:
+        description: |-
+          MachineID is the stable identifier of this machine that its identity is
+          derived from: the hardware UUID where the platform publishes one, the
+          hostname where it does not. It is also the key an operator must use to
+          give *this* replica an identity of its own through the settings service
+          (scope "node:<machine_id>"), which is why it is reported next to the
+          identity rather than left to be guessed. Neither is a secret: the same
+          value is what telemetry reports as hardware_id.
+        type: string
       max_vms_per_host:
         description: |-
           MaxVmsPerHost is the hard VM count limit configured on this host (0 = none).
@@ -2485,6 +2517,11 @@ definitions:
         type: integer
       max_vms_per_host_mode:
         type: string
+      orchestrator_node_id:
+        description: |-
+          OrchestratorNodeID is this replica's identity — what reservations and
+          jobs.owner_node are stamped with. Orchestrator nodes only.
+        type: string
       os_name:
         type: string
       os_version:
@@ -2493,8 +2530,17 @@ definitions:
         type: boolean
       parallels_desktop_version:
         type: string
+      pending_cpu:
+        description: |-
+          PendingCpu and PendingMemory are what the creates in flight on this host have
+          been admitted for and have not put on the hypervisor yet. They are additive: a
+          host without the CPU/memory admission gate publishes nothing, and the
+          orchestrator combines them with its own reservations by max(), never by summing.
+        type: integer
       pending_mac_vms:
         type: integer
+      pending_memory:
+        type: number
       pending_vms:
         type: integer
       reverse_proxy:
@@ -2879,6 +2925,218 @@ definitions:
       error:
         type: string
       path:
+        type: string
+    type: object
+  models.VmDevice:
+    properties:
+      adapter_type:
+        description: net (read back as `card`)
+        type: string
+      disk_type:
+        description: 'hdd: expand|plain'
+        type: string
+      enabled:
+        type: boolean
+      image:
+        description: hdd, cdrom, fdd
+        type: string
+      input:
+        description: sound
+        type: string
+      mac:
+        description: net
+        type: string
+      name:
+        type: string
+      net_type:
+        description: 'net: shared|bridged|host_only'
+        type: string
+      online_compact:
+        description: hdd
+        type: boolean
+      output:
+        description: serial, sound
+        type: string
+      port:
+        description: hdd, cdrom, fdd
+        type: string
+      size_mb:
+        description: hdd
+        type: integer
+      socket:
+        description: serial
+        type: string
+      socket_mode:
+        description: serial
+        type: string
+      state:
+        description: hdd (only when pending), cdrom, serial, fdd
+        type: string
+      type:
+        type: string
+    type: object
+  models.VmDeviceAddRequest:
+    properties:
+      cdrom:
+        $ref: '#/definitions/models.VmDeviceCdromAdd'
+      hdd:
+        $ref: '#/definitions/models.VmDeviceHddAdd'
+      net:
+        $ref: '#/definitions/models.VmDeviceNetAdd'
+      serial:
+        $ref: '#/definitions/models.VmDeviceSerialAdd'
+      sound:
+        $ref: '#/definitions/models.VmDeviceSoundAdd'
+      type:
+        type: string
+    type: object
+  models.VmDeviceCdromAdd:
+    properties:
+      iface:
+        description: ide|scsi|sata
+        type: string
+      image:
+        description: required
+        type: string
+      position:
+        type: integer
+      subtype:
+        type: string
+    type: object
+  models.VmDeviceHddAdd:
+    properties:
+      alloc_policy:
+        description: prealloc|sparse
+        type: string
+      disk_type:
+        description: expand|plain
+        type: string
+      iface:
+        description: ide|scsi|sata|nvme
+        type: string
+      image:
+        type: string
+      online_compact:
+        type: boolean
+      position:
+        type: integer
+      size_mb:
+        type: integer
+      split:
+        type: boolean
+      subtype:
+        description: buslogic|lsi-spi|lsi-sas
+        type: string
+    type: object
+  models.VmDeviceHddPatch:
+    properties:
+      no_fs_resize:
+        type: boolean
+      online_compact:
+        type: boolean
+      size_mb:
+        type: integer
+    type: object
+  models.VmDeviceList:
+    properties:
+      boot_order:
+        type: string
+      devices:
+        items:
+          $ref: '#/definitions/models.VmDevice'
+        type: array
+      vm_state:
+        type: string
+    type: object
+  models.VmDeviceMutationResponse:
+    properties:
+      boot_order:
+        type: string
+      device:
+        $ref: '#/definitions/models.VmDevice'
+      operation:
+        type: string
+      removed:
+        $ref: '#/definitions/models.RemovedDevice'
+      requires_restart:
+        type: boolean
+      vm_id:
+        type: string
+      vm_state:
+        type: string
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  models.VmDeviceNetAdd:
+    properties:
+      adapter_type:
+        type: string
+      iface:
+        type: string
+      mac:
+        description: auto|address
+        type: string
+      net_type:
+        description: 'required: shared|bridged|host_only'
+        type: string
+    type: object
+  models.VmDeviceNetPatch:
+    properties:
+      adapter_type:
+        type: string
+      iface:
+        type: string
+      mac:
+        type: string
+      net_type:
+        type: string
+    type: object
+  models.VmDevicePatchRequest:
+    properties:
+      enabled:
+        type: boolean
+      hdd:
+        $ref: '#/definitions/models.VmDeviceHddPatch'
+      net:
+        $ref: '#/definitions/models.VmDeviceNetPatch'
+      serial:
+        $ref: '#/definitions/models.VmDeviceSerialPatch'
+      sound:
+        $ref: '#/definitions/models.VmDeviceSoundPatch'
+    type: object
+  models.VmDeviceSerialAdd:
+    properties:
+      output:
+        type: string
+      socket:
+        type: string
+      socket_mode:
+        description: server|client, only with socket
+        type: string
+    type: object
+  models.VmDeviceSerialPatch:
+    properties:
+      output:
+        type: string
+      socket:
+        type: string
+      socket_mode:
+        type: string
+    type: object
+  models.VmDeviceSoundAdd:
+    properties:
+      input:
+        type: string
+      output:
+        type: string
+    type: object
+  models.VmDeviceSoundPatch:
+    properties:
+      input:
+        type: string
+      output:
         type: string
     type: object
 info:
@@ -4917,6 +5175,232 @@ paths:
       - BearerAuth: []
       summary: Imports a vm into the catalog inventory generating the metadata for
         it
+      tags:
+      - Catalogs
+  /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata:
+    get:
+      description: Streams the metadata JSON of a catalog machine stored in this node's
+        local catalog directory.
+      parameters:
+      - description: Catalog ID
+        in: path
+        name: catalogId
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: Architecture
+        in: path
+        name: architecture
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Downloads a catalog machine metadata file
+      tags:
+      - Catalogs
+    put:
+      consumes:
+      - application/octet-stream
+      description: Stores the metadata JSON of a catalog machine in this node's local
+        catalog directory.
+      parameters:
+      - description: Catalog ID
+        in: path
+        name: catalogId
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: Architecture
+        in: path
+        name: architecture
+        required: true
+        type: string
+      - description: MD5 checksum of the uploaded bytes
+        in: header
+        name: X-Package-Checksum
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ApiCommonResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Uploads a catalog machine metadata file
+      tags:
+      - Catalogs
+  /v1/catalog/local/{catalogId}/{version}/{architecture}/pack:
+    get:
+      description: |-
+        Streams the pack of a catalog machine stored in this node's local catalog directory.
+        The identity comes from the URL; the file is derived from it, never supplied by the caller.
+      parameters:
+      - description: Catalog ID
+        in: path
+        name: catalogId
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: Architecture
+        in: path
+        name: architecture
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Downloads a catalog machine pack
+      tags:
+      - Catalogs
+    put:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Stores a machine pack in this node's local catalog directory. The manifest must be
+        registered first, and X-Package-Checksum must carry the MD5 of the bytes sent.
+      parameters:
+      - description: Catalog ID
+        in: path
+        name: catalogId
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: Architecture
+        in: path
+        name: architecture
+        required: true
+        type: string
+      - description: MD5 checksum of the uploaded bytes
+        in: header
+        name: X-Package-Checksum
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ApiCommonResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Uploads a catalog machine pack
       tags:
       - Catalogs
   /v1/catalog/pull:
@@ -8747,12 +9231,18 @@ paths:
   /v1/orchestrator/settings/values/{key}:
     delete:
       description: Drops the orchestrator's own override (env, config file or catalog
-        default take over again).
+        default take over again). Accepts the same ?node=<machine-id> addressing as
+        the write.
       parameters:
       - description: Catalogued setting key
         in: path
         name: key
         required: true
+        type: string
+      - description: Machine id of the replica to address (its own layer); defaults
+          to the shared orchestrator layer
+        in: query
+        name: node
         type: string
       produces:
       - application/json
@@ -8778,12 +9268,21 @@ paths:
       - application/json
       description: 'The orchestrator''s own values — scope=orchestrator, the layer
         that wins over its local layer and shadows env/file/default for the orchestrator
-        process. Applied live, no restart. Body: {"value":"..."}'
+        process. Applied live, no restart. Pass ?node=<machine-id> to address one
+        replica''s own layer instead (scope node:<machine-id>, the machine_id reported
+        by /v1/config/hardware) — required for ORCHESTRATOR_NODE_ID, which is refused
+        in the shared scope because every replica attached to this database would
+        otherwise read the same identity. Body: {"value":"..."}'
       parameters:
       - description: Catalogued setting key
         in: path
         name: key
         required: true
+        type: string
+      - description: Machine id of the replica to address (its own layer); defaults
+          to the shared orchestrator layer
+        in: query
+        name: node
         type: string
       - description: Override value
         in: body
@@ -9840,6 +10339,962 @@ paths:
       summary: Unsubscribe from specific event types
       tags:
       - Events
+  /v2/machines/{id}/devices:
+    get:
+      description: Returns every device of the virtual machine in the normalised v2
+        shape, plus the boot order and the VM state. Reads come from a live prlctl
+        read, not a cache.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List virtual machine devices
+      tags:
+      - Machines
+    post:
+      consumes:
+      - application/json
+      description: Creates one device. Body carries the type and exactly one matching
+        sub-object (hdd/cdrom/net/serial/sound); usb has none. hdd needs exactly one
+        of size_mb or image; adding a sound or usb device when one exists returns
+        409 already_exists. A device added while the VM runs is answered with requires_restart=true.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}:
+    delete:
+      description: Removes one device. image defaults to detach (the device disappears,
+        the file stays). image=destroy also deletes the hdd image file; image=destroy_force
+        skips prlctl safety checks and additionally requires confirm=<device name>.
+        Removing the only disk of an offline snapshot is refused by prlctl (409 snapshot_in_use,
+        naming the snapshots); removing a disk referenced by snapshots without force
+        also answers 409 snapshot_in_use rather than corrupting them. ISOs are detached,
+        never deleted.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force — hdd only
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device
+      tags:
+      - Machines
+    get:
+      description: Returns one device by its prlctl name (hdd0, cdrom1, net0, serial0,
+        sound0, usb).
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name (hdd0, cdrom1, net0, serial0, sound0, usb)
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device
+      tags:
+      - Machines
+    patch:
+      consumes:
+      - application/json
+      description: Enables/disables any device or updates the mutable fields of the
+        type matching the name. Growing an hdd (size_mb) requires the VM stopped;
+        shrinking is refused (400). Equal size is reported as no change (400), not
+        a silent no-op.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}/connect:
+    post:
+      description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial
+        device. On a VM that has pending changes prlctl refuses the live switch: 409
+        restart_required, the change applies at the next boot.'
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}/disconnect:
+    post:
+      description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial
+        device. On a VM that has pending changes prlctl refuses the live switch: 409
+        restart_required, the change applies at the next boot.'
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device
+      tags:
+      - Machines
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices:
+    get:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List virtual machine devices on a host (orchestrator)
+      tags:
+      - Orchestrator
+    post:
+      consumes:
+      - application/json
+      description: Forwards to the named host; the host's 201 body is returned unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}:
+    delete:
+      description: Forwards to the named host; image modes and the snapshot_in_use
+        refusal behave exactly as on the host.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+    get:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+    patch:
+      consumes:
+      - application/json
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/connect:
+    post:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect:
+    post:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices:
+    get:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List virtual machine devices (orchestrator)
+      tags:
+      - Orchestrator
+    post:
+      consumes:
+      - application/json
+      description: Forwards to the VM's host; the host's 201 body is returned unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}:
+    delete:
+      description: Forwards to the VM's host; image modes and the snapshot_in_use
+        refusal behave exactly as on the host.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+    get:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+    patch:
+      consumes:
+      - application/json
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}/connect:
+    post:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}/disconnect:
+    post:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
 securityDefinitions:
   ApiKeyAuth:
     description: Type the api key in the input below.

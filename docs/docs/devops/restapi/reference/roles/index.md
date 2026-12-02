@@ -194,6 +194,26 @@ categories:
           path: /v1/catalog/{catalogId}/{version}/{architecture}/metadata
           description: This endpoint atomically updates description, tags, required claims, and required roles for a catalog manifest version. Omit a field to leave it unchanged.
           title: Updates metadata for a catalog manifest version
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack-get
+          method: get
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+          description: The identity comes from the URL; the file is derived from it, never supplied by the caller.
+          title: Downloads a catalog machine pack
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata-get
+          method: get
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+          description: Streams the metadata JSON of a catalog machine stored in this node's local catalog directory.
+          title: Downloads a catalog machine metadata file
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack-put
+          method: put
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+          description: registered first, and X-Package-Checksum must carry the MD5 of the bytes sent.
+          title: Uploads a catalog machine pack
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata-put
+          method: put
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+          description: Stores the metadata JSON of a catalog machine in this node's local catalog directory.
+          title: Uploads a catalog machine metadata file
     - name: CatalogManagers
       path: catalogmanagers
       endpoints:
@@ -472,6 +492,36 @@ categories:
           path: /v1/machines/{id}/snapshots/{snapshot_id}/revert
           description: This endpoint reverts a virtual machine to a snapshot
           title: Reverts a virtual machine to a snapshot
+        - anchor: /v2/machines/{id}/devices-get
+          method: get
+          path: /v2/machines/{id}/devices
+          description: Returns every device of the virtual machine in the normalised v2 shape, plus the boot order and the VM state. Reads come from a live prlctl read, not a cache.
+          title: List virtual machine devices
+        - anchor: /v2/machines/{id}/devices/{name}-get
+          method: get
+          path: /v2/machines/{id}/devices/{name}
+          description: Returns one device by its prlctl name (hdd0, cdrom1, net0, serial0, sound0, usb).
+          title: Get a virtual machine device
+        - anchor: /v2/machines/{id}/devices-post
+          method: post
+          path: /v2/machines/{id}/devices
+          description: Creates one device. Body carries the type and exactly one matching sub-object (hdd/cdrom/net/serial/sound); usb has none. hdd needs exactly one of size_mb or image; adding a sound or usb device when one exists returns 409 already_exists. A device added while the VM runs is answered with requires_restart=true.
+          title: Add a virtual machine device
+        - anchor: /v2/machines/{id}/devices/{name}-patch
+          method: patch
+          path: /v2/machines/{id}/devices/{name}
+          description: Enables/disables any device or updates the mutable fields of the type matching the name. Growing an hdd (size_mb) requires the VM stopped; shrinking is refused (400). Equal size is reported as no change (400), not a silent no-op.
+          title: Update a virtual machine device
+        - anchor: /v2/machines/{id}/devices/{name}-delete
+          method: delete
+          path: /v2/machines/{id}/devices/{name}
+          description: Removes one device. image defaults to detach (the device disappears, the file stays). image=destroy also deletes the hdd image file; image=destroy_force skips prlctl safety checks and additionally requires confirm=<device name>. Removing the only disk of an offline snapshot is refused by prlctl (409 snapshot_in_use, naming the snapshots); removing a disk referenced by snapshots without force also answers 409 snapshot_in_use rather than corrupting them. ISOs are detached, never deleted.
+          title: Remove a virtual machine device
+        - anchor: /v2/machines/{id}/devices/{name}/disconnect-post
+          method: post
+          path: /v2/machines/{id}/devices/{name}/disconnect
+          description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial device. On a VM that has pending changes prlctl refuses the live switch: 409 restart_required, the change applies at the next boot.'
+          title: Connect or disconnect a virtual machine device
     - name: Orchestrator
       path: orchestrator
       endpoints:
@@ -860,6 +910,66 @@ categories:
           path: /v1/orchestrator/machines/check
           description: Evaluates the VM scheduling decision factor against the registered hosts. Requirements are resolved from a catalog manifest (catalog_id + version + architecture, served by a catalog manager) or provided directly in the body. The response is slim when resources are sufficient and carries the full per-host missing-resource detail when no host qualifies.
           title: Check host requirements before creating a virtual machine
+        - anchor: /v2/orchestrator/machines/{id}/devices-get
+          method: get
+          path: /v2/orchestrator/machines/{id}/devices
+          description: Forwards to the VM's host and returns its answer unchanged.
+          title: List virtual machine devices (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices/{name}-get
+          method: get
+          path: /v2/orchestrator/machines/{id}/devices/{name}
+          description: Forwards to the VM's host and returns its answer unchanged.
+          title: Get a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices-post
+          method: post
+          path: /v2/orchestrator/machines/{id}/devices
+          description: Forwards to the VM's host; the host's 201 body is returned unchanged.
+          title: Add a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices/{name}-patch
+          method: patch
+          path: /v2/orchestrator/machines/{id}/devices/{name}
+          description: Forwards to the VM's host and returns its answer unchanged.
+          title: Update a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices/{name}-delete
+          method: delete
+          path: /v2/orchestrator/machines/{id}/devices/{name}
+          description: Forwards to the VM's host; image modes and the snapshot_in_use refusal behave exactly as on the host.
+          title: Remove a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices/{name}/disconnect-post
+          method: post
+          path: /v2/orchestrator/machines/{id}/devices/{name}/disconnect
+          description: Forwards to the VM's host and returns its answer unchanged.
+          title: Connect or disconnect a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices-get
+          method: get
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices
+          description: Forwards to the named host and returns its answer unchanged.
+          title: List virtual machine devices on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}-get
+          method: get
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+          description: Forwards to the named host and returns its answer unchanged.
+          title: Get a virtual machine device on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices-post
+          method: post
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices
+          description: Forwards to the named host; the host's 201 body is returned unchanged.
+          title: Add a virtual machine device on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}-patch
+          method: patch
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+          description: Forwards to the named host and returns its answer unchanged.
+          title: Update a virtual machine device on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}-delete
+          method: delete
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+          description: Forwards to the named host; image modes and the snapshot_in_use refusal behave exactly as on the host.
+          title: Remove a virtual machine device on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect-post
+          method: post
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect
+          description: Forwards to the named host and returns its answer unchanged.
+          title: Connect or disconnect a virtual machine device on a host (orchestrator)
     - name: Packer Templates
       path: packer_templates
       endpoints:
@@ -1020,12 +1130,12 @@ categories:
         - anchor: /v1/orchestrator/settings/values/{key}-put
           method: put
           path: /v1/orchestrator/settings/values/{key}
-          description: 'The orchestrator''s own values — scope=orchestrator, the layer that wins over its local layer and shadows env/file/default for the orchestrator process. Applied live, no restart. Body: {"value":"..."}'
+          description: 'The orchestrator''s own values — scope=orchestrator, the layer that wins over its local layer and shadows env/file/default for the orchestrator process. Applied live, no restart. Pass ?node=<machine-id> to address one replica''s own layer instead (scope node:<machine-id>, the machine_id reported by /v1/config/hardware) — required for ORCHESTRATOR_NODE_ID, which is refused in the shared scope because every replica attached to this database would otherwise read the same identity. Body: {"value":"..."}'
           title: Sets a setting on the orchestrator node
         - anchor: /v1/orchestrator/settings/values/{key}-delete
           method: delete
           path: /v1/orchestrator/settings/values/{key}
-          description: Drops the orchestrator's own override (env, config file or catalog default take over again).
+          description: Drops the orchestrator's own override (env, config file or catalog default take over again). Accepts the same ?node=<machine-id> addressing as the write.
           title: Removes a setting from the orchestrator node
         - anchor: /v1/orchestrator/hosts/settings/values/{key}-put
           method: put
