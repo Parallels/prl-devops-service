@@ -54,7 +54,7 @@ func collectionPlan() []CollectionSpec {
 			func(d *data.Data) []models.OrchestratorHost { return d.OrchestratorHosts },
 			countOf[models.OrchestratorHost]),
 		scalarSpec("VirtualMachines", "id", vmRows, countOf[models.VirtualMachine]),
-		scalarSpec("VMSnapshots", "id", snapshotRows, countOf[models.VMSnapshot]),
+		scalarSpec("VMSnapshots", "host_id,vm_id,id", snapshotRows, countOf[models.VMSnapshot]),
 		pointerSpec("ReverseProxy", "id",
 			func(d *data.Data) *models.ReverseProxy { return d.ReverseProxy },
 			countOf[models.ReverseProxy]),

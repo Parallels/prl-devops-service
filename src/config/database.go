@@ -106,3 +106,14 @@ func (c *Config) DatabaseAutoMigrate() (bool, error) {
 			fmt.Sprintf("invalid DB_AUTO_MIGRATE %q (config key db_auto_migrate): expected true or false", echo), 400)
 	}
 }
+
+// EncryptionAutoKey reports whether a host-only node may generate its own credential encryption key when
+// ENCRYPTION_PRIVATE_KEY is not set (default true). Set it to false to require an explicit key everywhere.
+func (c *Config) EncryptionAutoKey() bool {
+	switch strings.ToLower(strings.TrimSpace(c.GetKey(constants.ENCRYPTION_AUTO_KEY_ENV_VAR))) {
+	case "false", "0", "f", "no", "n", "off", "disabled":
+		return false
+	default:
+		return true
+	}
+}

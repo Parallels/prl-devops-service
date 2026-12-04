@@ -39,7 +39,7 @@ type ReverseProxyHost struct {
 	HostID     string                       `json:"host_id,omitempty" gorm:"column:host_id;index"`
 	Host       string                       `json:"host"`
 	Port       string                       `json:"port"`
-	Tls        *ReverseProxyHostTls         `json:"tls,omitempty" gorm:"serializer:json"`
+	Tls        *ReverseProxyHostTls         `json:"tls,omitempty" gorm:"type:text"` // key sealed at rest (secrets.go)
 	Cors       *ReverseProxyHostCors        `json:"cors,omitempty" gorm:"serializer:json"`
 	HttpRoutes []*ReverseProxyHostHttpRoute `json:"http_routes,omitempty" gorm:"serializer:json"` // array order preserved; RegexpPattern json:"-" never serialises
 	TcpRoute   *ReverseProxyHostTcpRoute    `json:"tcp_route,omitempty" gorm:"serializer:json"`

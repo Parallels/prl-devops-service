@@ -103,6 +103,7 @@ func TestFromApplicationConfig_DefaultParity(t *testing.T) {
 	// switched provider source-of-truth equals #418's default byte-for-byte.
 	resetProviderConfig(t)
 	t.Setenv("DATABASE_FOLDER", t.TempDir())
+	t.Setenv("ENCRYPTION_AUTO_KEY", "false") // the credential key is not a DB_* setting; see security/credentialkey
 	for _, k := range []string{"DB_TYPE", "DB_PATH", "DB_DSN", "DB_AUTO_MIGRATE"} {
 		require.NoError(t, os.Unsetenv(k))
 	}

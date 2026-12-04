@@ -295,6 +295,11 @@ func CreateReverseProxyHostHandler() restapi.ControllerHandler {
 			return
 		}
 
+		if request.Tls != nil && request.Tls.Key == mappers.MaskedTlsKey {
+			ReturnApiError(ctx, w, models.NewFromErrorWithCode(errors.New("tls key is the masked placeholder returned by the API, send the real private key"), http.StatusBadRequest))
+			return
+		}
+
 		cfg := config.Get()
 		if !cfg.IsReverseProxyEnabled() {
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(errors.New("reverse proxy is disabled"), http.StatusBadRequest))
@@ -399,6 +404,14 @@ func UpdateReverseProxyHostHandler() restapi.ControllerHandler {
 
 		mappedDtoHost := mappers.ApiUpdateRequestReverseProxyHostToDto(request)
 		mappedDtoHost.ID = id
+		if mappedDtoHost.Tls != nil && mappedDtoHost.Tls.Key == mappers.MaskedTlsKey {
+			// The API never returns the private key, so a client sending a response back keeps the stored one.
+			if dtoHost.Tls == nil || dtoHost.Tls.Key == "" {
+				ReturnApiError(ctx, w, models.NewFromErrorWithCode(errors.New("tls key is the masked placeholder returned by the API and this host has no stored key, send the real private key"), http.StatusBadRequest))
+				return
+			}
+			mappedDtoHost.Tls.Key = dtoHost.Tls.Key
+		}
 
 		resultDto, err := dbService.UpdateReverseProxyHost(ctx, &mappedDtoHost)
 		if err != nil {

@@ -57,11 +57,15 @@ func (g *GormDatabase) UpdateOrchestratorHostDetails(ctx basecontext.ApiContext,
 		"schema": host.Schema, "state": host.State, "last_unhealthy": host.LastUnhealthy,
 		"last_unhealthy_error_message": host.LastUnhealthyErrorMessage,
 	}
-	for col, v := range map[string]interface{}{
-		"authentication": host.Authentication, "resources": host.Resources,
-		"tags": host.Tags, "required_claims": host.RequiredClaims, "required_roles": host.RequiredRoles,
+	cols := map[string]interface{}{
+		"resources": host.Resources,
+		"tags":      host.Tags, "required_claims": host.RequiredClaims, "required_roles": host.RequiredRoles,
 		"cache_config": host.CacheConfig, "cache_items": host.CacheItems,
-	} {
+	}
+	if orchAuthChanged(host, found) {
+		cols["authentication"] = host.Authentication
+	}
+	for col, v := range cols {
 		s, err := orchHostCol(v)
 		if err != nil {
 			return nil, mapGormError(err, nil, nil)

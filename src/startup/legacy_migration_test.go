@@ -6,6 +6,7 @@ package startup
 // migrate-once, dry-run-writes-nothing, failure-propagates-unexited.
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"github.com/Parallels/prl-devops-service/data/models"
 	"github.com/Parallels/prl-devops-service/database"
 	"github.com/Parallels/prl-devops-service/database/legacy_migrator"
+	"github.com/Parallels/prl-devops-service/security"
 	"github.com/Parallels/prl-devops-service/serviceprovider"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -172,4 +174,35 @@ func TestDefaultLegacyStoreSourceDiscoversLegacyStore(t *testing.T) {
 	path, err = defaultLegacyStoreSource()
 	require.NoError(t, err)
 	assert.Equal(t, unified, path, "nothing on disk: first candidate reported (absent-skip posture)")
+}
+
+// The clear-text sweep runs when the database connects, before this import, so the hook must encrypt what it
+// has just imported itself. Catalog manager passwords are plain columns the import copies as they were.
+func TestRunLegacyDataMigrationEncryptsImportedCredentials(t *testing.T) {
+	db := stubHook(t, nil)
+	key, err := security.GenPrivateRsaKeyPEM(2048)
+	require.NoError(t, err)
+	oldKey := legacySecretKey
+	legacySecretKey = func() string { return key }
+	t.Cleanup(func() { legacySecretKey = oldKey })
+	models.SetSecretKey(key) // what the connection setup does, so the model codec seals host credentials
+	t.Cleanup(func() { models.SetSecretKey("") })
+
+	raw, err := os.ReadFile(filepath.Join("..", "database", "legacy_migrator", "testdata", "golden.json"))
+	require.NoError(t, err)
+	var doc map[string]interface{}
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["catalog_managers"] = []map[string]interface{}{{"id": "cm1", "name": "cm", "url": "https://c", "username": "u", "password": "legacy-pw-canary", "active": true}}
+	out, err := json.Marshal(doc)
+	require.NoError(t, err)
+	src := filepath.Join(t.TempDir(), "data.json")
+	require.NoError(t, os.WriteFile(src, out, 0o600))
+	legacyStoreSource = func() (string, error) { return src, nil }
+
+	require.NoError(t, runLegacyDataMigration(basecontext.NewRootBaseContext()))
+
+	var stored string
+	require.NoError(t, db.Table("catalog_managers").Where("id = ?", "cm1").Select("password").Scan(&stored).Error)
+	assert.NotEmpty(t, stored)
+	assert.NotContains(t, stored, "legacy-pw-canary", "imported clear-text credential must not stay in clear")
 }

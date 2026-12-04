@@ -101,6 +101,7 @@ const (
 	HMAC_SECRET_ENV_VAR                                     = "HMAC_SECRET"
 	LOG_LEVEL_ENV_VAR                                       = "LOG_LEVEL"
 	ENCRYPTION_SECURITY_KEY_ENV_VAR                         = "ENCRYPTION_PRIVATE_KEY"
+	ENCRYPTION_AUTO_KEY_ENV_VAR                             = "ENCRYPTION_AUTO_KEY"
 	TLS_ENABLED_ENV_VAR                                     = "TLS_ENABLED"
 	TLS_PORT_ENV_VAR                                        = "TLS_PORT"
 	TLS_CERTIFICATE_ENV_VAR                                 = "TLS_CERTIFICATE"

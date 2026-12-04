@@ -241,8 +241,8 @@ vm_snapshots.date TEXT pk=0 notnull=0
 vm_snapshots.state TEXT pk=0 notnull=0
 vm_snapshots.current numeric pk=0 notnull=0
 vm_snapshots.parent TEXT pk=0 notnull=0
-vm_snapshots.host_id TEXT pk=0 notnull=0
-vm_snapshots.vm_id TEXT pk=0 notnull=0
+vm_snapshots.host_id TEXT pk=2 notnull=0
+vm_snapshots.vm_id TEXT pk=3 notnull=0
 index api_keys.idx_api_keys_key(key)
 index api_keys.idx_api_keys_user_id(user_id)
 index catalog_managers.idx_catalog_managers_owner_id(owner_id)

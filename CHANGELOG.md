@@ -5,6 +5,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] - Unreleased
 
+- fix: **credentials imported from a legacy `data.json` stayed in clear text until the next restart.** The sweep that
+  encrypts clear-text credentials ran when the database connected, before the one-off JSON import, so host
+  credentials, reverse proxy TLS keys, catalog manager passwords and catalog provider secrets copied from the old
+  store were only encrypted by the second start. The import now encrypts what it has just copied, in the same
+  start, when a key is configured.
+- docs: the SQL upgrade page now has a pre-upgrade checklist, a full section on credential encryption (setting the
+  key, starting without one, adding it later, what the API shows), a "what can go wrong" table and three rollback
+  paths. Read it before upgrading a production system.
+- fix: **the reverse proxy TLS private key is never returned by the API, and the SQLite file is private.** The key came
+  back in clear in every reverse proxy host response, in the host hardware info and in an orchestrator's host
+  records. It now shows as `********` (the certificate stays readable). It is write-only: sending a response back
+  as an update (`key: "********"`) keeps the stored key, and creating a host with that placeholder is refused. The
+  SQLite database file, and its `-wal`/`-shm` files, are created owner-only (0600) instead of world-readable, and an
+  existing file open to group or others is restricted at start; the log says so. If a backup job reads the
+  database as another user, give it access by other means (it is the same data you encrypt credentials to protect).
+- fix: **VM snapshots could not be cached by an orchestrator.** `vm_snapshots` was keyed on the snapshot id alone, but
+  the same snapshot is cached once per owner (each registered host, and the node's own local store on a node
+  that is both orchestrator and host), so the second writer failed with `UNIQUE constraint failed:
+  vm_snapshots.id` and `GET /v1/orchestrator/hosts/{id}/machines/{vmId}/snapshots` answered 404 for a snapshot
+  Parallels had just created. The key is now `(host_id, vm_id, id)`. The table is migrated at start on SQLite
+  (rebuilt) and PostgreSQL (key replaced) in one transaction, with no row lost, and the JSON import writes with
+  the same key. No action is needed.
+- fix: **credentials are no longer stored in clear text, and catalog manager credentials are never returned.**
+  Three places held secrets in the clear or could expose them. Catalog manager passwords and API keys were stored
+  unencrypted whenever `ENCRYPTION_PRIVATE_KEY` was unset, a failed encryption silently dropped the value, and
+  the response mapper still carried a path that returned them decrypted; responses now always show `********`
+  and a credential is stored encrypted whenever `ENCRYPTION_PRIVATE_KEY` is set. The credentials an orchestrator keeps for a
+  host (`orchestrator_hosts.authentication`) the reverse proxy TLS private key (`reverse_proxy_hosts.tls`) and the credentials of a catalog
+  manifest's remote storage provider (`catalog_manifests.provider`: password, API key and secret `meta` entries such
+  as an S3 secret key, sealed together in one envelope because every catalog request scans every manifest) were
+  plain JSON; their secret members are now sealed (`enc:v1:`) inside the same column on SQLite and
+  PostgreSQL, leaving the rest of the JSON readable. Reads fail loudly under the wrong key instead of returning
+  an empty credential that a later update would write over the ciphertext, and routine host refreshes no longer
+  rewrite credentials they did not change. Rows written by earlier versions are encrypted in place on the first
+  start with a key; with no key the log warns how many records still hold clear text. **Upgrade note:** nothing
+  breaks if `ENCRYPTION_PRIVATE_KEY` is unset: credentials are then stored in clear text exactly as before. Set
+  it (and keep it) to get them encrypted. A host-only node (host module, no orchestrator, SQLite) generates a
+  private local key (`credentials.key` in its data folder, owner-only) the first time it needs one, because its
+  installer never sets a key; orchestrators, catalog nodes and PostgreSQL nodes never do, since replicas and
+  ephemeral pods would lose it (`ENCRYPTION_AUTO_KEY=false` turns this off). Credentials are decrypted by the node that owns them
+  and handed on in clear (over the API) to the node that needs them, so nodes with different keys keep working
+  together, and a stored credential that cannot be decrypted is now an error instead of being passed on as if it
+  were a password. See
+  `docs/docs/devops/getting-started/database-upgrade.md`.
+- fix: **the Helm chart no longer creates or mounts the local PVC when `database.type` is `postgres`**, since
+  the data is in PostgreSQL. A PVC that already exists in the cluster is kept rather than deleted on upgrade
+  (it keeps rendering with `helm.sh/resource-policy: keep`), so moving an existing release off SQLite never
+  destroys the old data. Default (SQLite) renders are byte-identical to before.
+- test: **`qa/sql-backends` runs the assembled service against SQLite and PostgreSQL and diffs the outcomes**:
+  authentication and lockout, RBAC, API keys, encryption at rest with a plaintext scan of the databases and
+  logs, settings, hosts, VM updates, concurrency, restarts and wrong-key behaviour. See its `qa-runbook.md`.
 - feat: **a catalog node and an orchestrator node now come up together on a laptop**, so the features that
   only exist between nodes — placement deciding which host gets a VM, a host pulling a machine pack from a
   peer — can be exercised without a deployment and without somebody's object storage.

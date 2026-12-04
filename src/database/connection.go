@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
+	"github.com/Parallels/prl-devops-service/data/models"
 	"gorm.io/gorm"
 )
 
@@ -17,6 +18,7 @@ func NewDatabaseConnection(ctx basecontext.ApiContext, cfg DatabaseConfig) (*gor
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+	models.SetSecretKey(cfg.SecretKey)
 
 	switch strings.ToLower(cfg.Type) {
 	case DBTypeSQLite:

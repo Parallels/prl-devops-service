@@ -163,3 +163,20 @@ database:
     name: ""        # existing Secret name (takes precedence over dsn)
     key: ""         # key holding the DSN inside that Secret
 ```
+
+### Storage with PostgreSQL
+
+With `database.type: postgres` the chart no longer creates the local PersistentVolumeClaim and the
+pod no longer mounts it, because the data lives in PostgreSQL. `storage.databasePath` keeps its
+meaning for SQLite and legacy installs.
+
+Switching an existing release from SQLite to PostgreSQL does **not** delete its PVC: when the claim
+already exists in the cluster the chart keeps rendering it, annotated `helm.sh/resource-policy: keep`,
+so Helm leaves it in place on upgrade and on uninstall. Delete it yourself once you no longer need
+the old SQLite data. The existing-claim check uses Helm's `lookup`, so it only takes effect against a
+live cluster (`helm upgrade`, or `helm template --dry-run=server`); a plain offline `helm template`
+renders no claim.
+
+Set `security.encryption_private_key` (or supply it through `envFrom`) on every release. Credentials the
+service stores, such as host authentication and catalog manager credentials, are encrypted with it and are
+refused without it, on both SQLite and PostgreSQL.
