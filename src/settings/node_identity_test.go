@@ -249,8 +249,8 @@ func TestPlacementKeysAreCataloguedWithTheirCompiledDefaults(t *testing.T) {
 		restart      bool
 	}{
 		constants.PlacementReservationEnabledEnvVar: {"true", models.SettingAppliesToOrchestrator, false},
-		constants.PlacementReservationTTLEnvVar:     {"120", models.SettingAppliesToOrchestrator, true},
-		constants.PlacementReconcileIntervalEnvVar:  {"30", models.SettingAppliesToOrchestrator, true},
+		constants.PlacementReservationTTLEnvVar:     {"120", models.SettingAppliesToOrchestrator, false},
+		constants.PlacementReconcileIntervalEnvVar:  {"30", models.SettingAppliesToOrchestrator, false},
 		constants.OrchestratorNodeIDEnvVar:          {"", models.SettingAppliesToOrchestrator, false},
 		constants.VMCPUAdmissionEnabledEnvVar:       {"false", models.SettingAppliesToHost, false},
 		constants.VMCPUOvercommitRatioEnvVar:        {"1", models.SettingAppliesToHost, false},

@@ -255,6 +255,26 @@ func (g *GormDatabase) RecoverOngoingJobsForNode(ctx basecontext.ApiContext, nod
 	g.recoverOngoingJobs(ctx, ids)
 }
 
+// RecoverOngoingJobsForNodeWithReason is the drain-aware sibling (task 07):
+// startup reaches it when the previous stop was a planned drain, so the job
+// history tells "interrupted by drain" apart from "Service crashed or was
+// restarted". Same node scoping, same local-assertion shape (R-1).
+func (g *GormDatabase) RecoverOngoingJobsForNodeWithReason(ctx basecontext.ApiContext, nodeIDs []string, reason string) {
+	ids := usableNodeIDs(nodeIDs)
+	if len(ids) == 0 {
+		ctx.LogWarnf("[Database] No node identity, skipping ongoing job recovery")
+
+		return
+	}
+
+	if strings.TrimSpace(reason) == "" {
+		g.recoverOngoingJobs(ctx, ids)
+		return
+	}
+
+	g.recoverOngoingJobsWithReason(ctx, ids, reason)
+}
+
 // usableNodeIDs drops the empties and repeats a caller may hand over — a
 // hostname that equals the primary id, an unset pin — so the WHERE clause does
 // not grow conditions that can only restate each other.
@@ -312,6 +332,10 @@ func (g *GormDatabase) RenameJobOwner(ctx basecontext.ApiContext, from, to strin
 }
 
 func (g *GormDatabase) recoverOngoingJobs(ctx basecontext.ApiContext, nodeIDs []string) {
+	g.recoverOngoingJobsWithReason(ctx, nodeIDs, "Service crashed or was restarted")
+}
+
+func (g *GormDatabase) recoverOngoingJobsWithReason(ctx basecontext.ApiContext, nodeIDs []string, reason string) {
 	if !g.IsConnected() {
 		return
 	}
@@ -329,7 +353,7 @@ func (g *GormDatabase) recoverOngoingJobs(ctx basecontext.ApiContext, nodeIDs []
 	}
 	res := query.Updates(map[string]interface{}{
 		"state":      constants.JobStateFailed,
-		"error":      "Service crashed or was restarted",
+		"error":      reason,
 		"updated_at": g.jobsStamp(),
 	})
 	if res.Error != nil {
@@ -337,7 +361,7 @@ func (g *GormDatabase) recoverOngoingJobs(ctx basecontext.ApiContext, nodeIDs []
 		return
 	}
 	if res.RowsAffected > 0 {
-		ctx.LogInfof("[Database] Recovered and failed ongoing jobs after restart")
+		ctx.LogInfof("[Database] Recovered and failed ongoing jobs after restart (reason: %s)", reason)
 	}
 }
 

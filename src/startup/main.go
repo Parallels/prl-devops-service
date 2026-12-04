@@ -10,6 +10,7 @@ import (
 	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/Parallels/prl-devops-service/data/models"
 	data_models "github.com/Parallels/prl-devops-service/data/models"
+	"github.com/Parallels/prl-devops-service/drain"
 	"github.com/Parallels/prl-devops-service/errors"
 	"github.com/Parallels/prl-devops-service/helpers"
 	"github.com/Parallels/prl-devops-service/install"
@@ -49,6 +50,10 @@ func Init(ctx basecontext.ApiContext) {
 	password.New(ctx)
 	jwt.New(ctx)
 	bruteforceguard.New(ctx)
+
+	// Task 05: hot-reload subscribers for the startup-cached security
+	// options; the file poller itself starts with the HTTP listener.
+	wireConfigReloadSubscribers(ctx)
 }
 
 func Start(ctx basecontext.ApiContext) {
@@ -181,6 +186,10 @@ func Start(ctx basecontext.ApiContext) {
 		// (flagged for PO in the PR), watcher via a LOCAL interface
 		// assertion (R-1 keeps DatabaseService closed).
 		if serviceprovider.Get().Legacy() == nil {
+			// Task 07: a stop made while drained was planned (upgrade), not a
+			// crash — the marker decides the reason the recovered jobs carry.
+			drainInterrupted := drain.ConsumeMarker(cfg.DatabaseFolder())
+
 			// Node-scoped where the backend can scope it: replicas share this
 			// database, and failing every running job at boot would kill the
 			// other replica's in-flight work — including the VM creates whose
@@ -189,13 +198,21 @@ func Start(ctx basecontext.ApiContext) {
 			if rn, ok := dbService.(interface {
 				RecoverOngoingJobsForNode(basecontext.ApiContext, []string)
 			}); ok {
-				rn.RecoverOngoingJobsForNode(ctx, helpers.NodeIDAliases())
+				if wr, okReason := dbService.(interface {
+					RecoverOngoingJobsForNodeWithReason(basecontext.ApiContext, []string, string)
+				}); okReason && drainInterrupted {
+					wr.RecoverOngoingJobsForNodeWithReason(ctx, helpers.NodeIDAliases(), "Interrupted by drain")
+				} else {
+					rn.RecoverOngoingJobsForNode(ctx, helpers.NodeIDAliases())
+				}
 			} else {
 				dbService.RecoverOngoingJobs(ctx)
 			}
 			if sw, ok := dbService.(interface{ StartStaleJobWatcher(basecontext.ApiContext) }); ok {
 				sw.StartStaleJobWatcher(ctx)
 			}
+			// Drain endpoints/counter/watcher-pause (task 07).
+			wireDrain(ctx, dbService)
 
 			// A rename of this replica through the settings service takes effect
 			// now instead of at next boot, and its rows follow it. Only meaningful

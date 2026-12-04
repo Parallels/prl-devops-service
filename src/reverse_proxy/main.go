@@ -405,6 +405,12 @@ func (rps *ReverseProxyService) startInternal() error {
 }
 
 func (rps *ReverseProxyService) Stop() error {
+	// Idempotent (task 06): stopping a never-started or already-stopped
+	// service is a no-op, so the soft restart can call it unguarded.
+	if rps.State == ReverseProxyServiceStateStopped {
+		return nil
+	}
+
 	rps.api_ctx.LogInfof("[Reverse Proxy] Stopping reverse proxy service...")
 	rps.State = ReverseProxyServiceStateStopping
 

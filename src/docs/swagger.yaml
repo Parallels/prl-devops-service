@@ -26,18 +26,6 @@ definitions:
       EventTypeStats: Statistics events
       EventTypeSystem: System-level events
       EventTypeSystemLogs: System logs events
-    x-enum-descriptions:
-    - Broadcasts to all subscribers
-    - PDFM-specific events
-    - System-level events
-    - System logs events
-    - Health check events
-    - Orchestrator events
-    - Statistics events
-    - Reverse Proxy events
-    - Catalog cache events
-    - Job Manager events
-    - Auth events (users, roles, claims)
     x-enum-varnames:
     - EventTypeGlobal
     - EventTypePDFM
@@ -643,6 +631,15 @@ definitions:
       username:
         type: string
     type: object
+  models.AppliedKey:
+    properties:
+      key:
+        example: tls.certificate
+        type: string
+      tier:
+        example: "1"
+        type: string
+    type: object
   models.CPU:
     properties:
       VT-x:
@@ -792,6 +789,27 @@ definitions:
         type: string
       Show Windows systray in Mac menu:
         type: string
+    type: object
+  models.ConfigReloadResponse:
+    properties:
+      applied:
+        items:
+          $ref: '#/definitions/models.AppliedKey'
+        type: array
+      errors:
+        items:
+          type: string
+        type: array
+      needs_process_restart:
+        items:
+          $ref: '#/definitions/models.NeedsProcessRestart'
+        type: array
+      soft_restarted:
+        items:
+          type: string
+        type: array
+      tls:
+        $ref: '#/definitions/models.TlsCertificateStatus'
     type: object
   models.CreateCatalogVirtualMachineRequest:
     properties:
@@ -1067,6 +1085,18 @@ definitions:
       folder_path:
         type: string
       username:
+        type: string
+    type: object
+  models.DrainRequest:
+    properties:
+      timeout_seconds:
+        type: integer
+    type: object
+  models.DrainResponse:
+    properties:
+      running_jobs:
+        type: integer
+      state:
         type: string
     type: object
   models.EventClientInfo:
@@ -1474,6 +1504,13 @@ definitions:
       Sticky mouse:
         type: string
     type: object
+  models.NeedsProcessRestart:
+    properties:
+      key:
+        type: string
+      reason:
+        type: string
+    type: object
   models.NetworkInformation:
     properties:
       Conditioned:
@@ -1527,7 +1564,6 @@ definitions:
     - 10
     - 11
     - 12
-    format: int64
     type: integer
     x-enum-varnames:
     - OAuthInvalidRequestError
@@ -2576,6 +2612,40 @@ definitions:
       enabled:
         type: boolean
     type: object
+  models.TlsCertificateStatus:
+    properties:
+      days_left:
+        example: 42
+        type: integer
+      issuer:
+        example: Example CA
+        type: string
+      last_reload_at:
+        type: string
+      last_reload_error:
+        type: string
+      not_after:
+        type: string
+      not_before:
+        type: string
+      serial:
+        example: "1234567890"
+        type: string
+      source:
+        example: file
+        type: string
+      subject:
+        example: host.example.com
+        type: string
+    type: object
+  models.TlsReloadRequest:
+    properties:
+      dry_run:
+        type: boolean
+      scope:
+        example: tls
+        type: string
+    type: object
   models.TravelMode:
     properties:
       Enter condition:
@@ -3184,7 +3254,11 @@ paths:
       - Config
   /health/probe:
     get:
-      description: This endpoint returns the API Health Probe
+      description: |-
+        This endpoint returns the API Health Probe. HTTP 200 always;
+        while the node is draining the status reads "DRAINING" (task 07)
+        so load balancers and the orchestrator stop admitting work
+        without treating the node as unhealthy.
       produces:
       - application/json
       responses:
@@ -5553,6 +5627,75 @@ paths:
       summary: Gets the Hardware Info
       tags:
       - Config
+  /v1/config/tls:
+    get:
+      description: 'Returns the non-secret description of the certificate currently
+        served: source, subject, issuer, serial, validity window and the last reload
+        diagnostics. Key material is never exposed.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TlsCertificateStatus'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Gets the TLS certificate status
+      tags:
+      - Config
+  /v1/config/tools/drain:
+    post:
+      consumes:
+      - application/json
+      description: 'Puts the node into drain mode: the health probe reports DRAINING
+        (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After,
+        and running jobs keep working up to DRAIN_TIMEOUT. Idempotent — draining an
+        already draining node just re-reports the state.'
+      parameters:
+      - description: Optional per-drain timeout (seconds)
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/models.DrainRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/models.DrainResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Drains the node
+      tags:
+      - Config
   /v1/config/tools/install:
     post:
       description: This endpoint installs API requires 3rd party tools
@@ -5584,6 +5727,47 @@ paths:
       summary: Installs API requires 3rd party tools
       tags:
       - Config
+  /v1/config/tools/reload:
+    post:
+      consumes:
+      - application/json
+      description: Re-reads the configured certificate source (env, files or macOS
+        Keychain) and/or the configuration file, depending on scope (tls, config or
+        all). Candidates are validated before any swap; on any failure the previous
+        certificate or configuration keeps serving and the reason is reported in "errors".
+        Key material and secret values are never echoed.
+      parameters:
+      - description: Reload scope (tls, config or all) and optional dry_run
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.TlsReloadRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ConfigReloadResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Reloads the TLS certificate
+      tags:
+      - Config
   /v1/config/tools/restart:
     post:
       description: This endpoint restarts the API Service
@@ -5604,6 +5788,31 @@ paths:
       - ApiKeyAuth: []
       - BearerAuth: []
       summary: Restarts the API Service
+      tags:
+      - Config
+  /v1/config/tools/undrain:
+    post:
+      description: 'Returns the node to active service: the probe reports OK again
+        and new jobs are admitted. Running jobs are untouched.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DrainResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Leaves drain mode
       tags:
       - Config
   /v1/config/tools/uninstall:

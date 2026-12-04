@@ -853,6 +853,9 @@ func AsyncPushCatalogManifestToCatalogManagerHandler() restapi.ControllerHandler
 
 		localJob, err := jobManager.CreateNewJob(userContext.ID, "catalog", "push", "Initializing catalog push to manager "+mgr.Name)
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}

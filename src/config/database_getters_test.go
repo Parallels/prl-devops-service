@@ -14,7 +14,7 @@ import (
 func seedCfg(t *testing.T, env map[string]string) *Config {
 	t.Helper()
 	cfg := New(basecontext.NewBaseContext())
-	cfg.config.Environment = env
+	setEnvForTest(cfg, env)
 	return cfg
 }
 

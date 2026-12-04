@@ -293,6 +293,26 @@ categories:
           path: /v1/config/tools/restart
           description: This endpoint restarts the API Service
           title: Restarts the API Service
+        - anchor: /v1/config/tools/reload-post
+          method: post
+          path: /v1/config/tools/reload
+          description: Re-reads the configured certificate source and/or the configuration file, depending on scope (tls, config or all), with optional dry_run. Candidates are validated before any swap; on failure the previous certificate or configuration keeps serving and the reason is reported in errors. Requires the SUPER_USER role.
+          title: Reloads the TLS certificate and/or the configuration
+        - anchor: /v1/config/tls-get
+          method: get
+          path: /v1/config/tls
+          description: Returns the non-secret description of the certificate currently served (source, subject, issuer, serial, validity) and the last reload diagnostics. Requires the SUPER_USER role.
+          title: Gets the TLS certificate status
+        - anchor: /v1/config/tools/drain-post
+          method: post
+          path: /v1/config/tools/drain
+          description: Puts the node into drain mode. The health probe reports DRAINING (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After, and running jobs finish up to DRAIN_TIMEOUT (overridable per call with timeout_seconds). Idempotent. Requires the SUPER_USER role.
+          title: Drains the node
+        - anchor: /v1/config/tools/undrain-post
+          method: post
+          path: /v1/config/tools/undrain
+          description: Returns the node to active service. The probe reports OK again and new jobs are admitted. Running jobs are untouched. Requires the SUPER_USER role.
+          title: Leaves drain mode
         - anchor: /v1/config/hardware-get
           method: get
           path: /v1/config/hardware
@@ -331,7 +351,7 @@ categories:
         - anchor: /health/probe-get
           method: get
           path: /health/probe
-          description: This endpoint returns the API Health Probe
+          description: This endpoint returns the API Health Probe. Always HTTP 200; while the node is drained the status reads DRAINING so load balancers and the orchestrator stop admitting work without treating the node as unhealthy.
           title: Gets the API Health Probe
     - name: Events
       path: events

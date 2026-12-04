@@ -50,8 +50,8 @@ func TestCatalogLocalHTTPKeysAreCatalogued(t *testing.T) {
 			str.Equal(t, entry.defaultValue, definition.DefaultValue,
 				"the catalogued default has to be the compiled default, or the console shows an answer the code will not give")
 			str.Equal(t, models.SettingAppliesToOrchestrator, definition.AppliesTo)
-			str.True(t, definition.RequiresRestart,
-				"these keys are read while the listener builds its routes; without a restart the console would promise a change that cannot happen")
+			str.False(t, definition.RequiresRestart,
+				"live reload (task 05/06) applies these on the soft restart; the console must not promise a change that needs a process restart")
 			str.NotEmpty(t, definition.Description,
 				"an operator setting this from the console has no source to read but this sentence")
 		})

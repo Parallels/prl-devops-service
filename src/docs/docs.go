@@ -84,7 +84,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "This endpoint returns the API Health Probe",
+                "description": "This endpoint returns the API Health Probe. HTTP 200 always;\nwhile the node is draining the status reads \"DRAINING\" (task 07)\nso load balancers and the orchestrator stop admitting work\nwithout treating the node as unhealthy.",
                 "produces": [
                     "application/json"
                 ],
@@ -3862,6 +3862,111 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/config/tls": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the non-secret description of the certificate currently served: source, subject, issuer, serial, validity window and the last reload diagnostics. Key material is never exposed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Gets the TLS certificate status",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TlsCertificateStatus"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/config/tools/drain": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Puts the node into drain mode: the health probe reports DRAINING (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After, and running jobs keep working up to DRAIN_TIMEOUT. Idempotent — draining an already draining node just re-reports the state.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Drains the node",
+                "parameters": [
+                    {
+                        "description": "Optional per-drain timeout (seconds)",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/models.DrainRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/models.DrainResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/config/tools/install": {
             "post": {
                 "security": [
@@ -3913,6 +4018,66 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/config/tools/reload": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Re-reads the configured certificate source (env, files or macOS Keychain) and/or the configuration file, depending on scope (tls, config or all). Candidates are validated before any swap; on any failure the previous certificate or configuration keeps serving and the reason is reported in \"errors\". Key material and secret values are never echoed.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Reloads the TLS certificate",
+                "parameters": [
+                    {
+                        "description": "Reload scope (tls, config or all) and optional dry_run",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.TlsReloadRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.ConfigReloadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/config/tools/restart": {
             "post": {
                 "security": [
@@ -3943,6 +4108,46 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/config/tools/undrain": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the node to active service: the probe reports OK again and new jobs are admitted. Running jobs are untouched.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Leaves drain mode",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.DrainResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/models.OAuthErrorResponse"
                         }
@@ -12978,19 +13183,6 @@ const docTemplate = `{
                 "EventTypeSystem": "System-level events",
                 "EventTypeSystemLogs": "System logs events"
             },
-            "x-enum-descriptions": [
-                "Broadcasts to all subscribers",
-                "PDFM-specific events",
-                "System-level events",
-                "System logs events",
-                "Health check events",
-                "Orchestrator events",
-                "Statistics events",
-                "Reverse Proxy events",
-                "Catalog cache events",
-                "Job Manager events",
-                "Auth events (users, roles, claims)"
-            ],
             "x-enum-varnames": [
                 "EventTypeGlobal",
                 "EventTypePDFM",
@@ -13899,6 +14091,19 @@ const docTemplate = `{
                 }
             }
         },
+        "models.AppliedKey": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "example": "tls.certificate"
+                },
+                "tier": {
+                    "type": "string",
+                    "example": "1"
+                }
+            }
+        },
         "models.CPU": {
             "type": "object",
             "properties": {
@@ -14116,6 +14321,38 @@ const docTemplate = `{
                 },
                 "Show Windows systray in Mac menu": {
                     "type": "string"
+                }
+            }
+        },
+        "models.ConfigReloadResponse": {
+            "type": "object",
+            "properties": {
+                "applied": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.AppliedKey"
+                    }
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "needs_process_restart": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.NeedsProcessRestart"
+                    }
+                },
+                "soft_restarted": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tls": {
+                    "$ref": "#/definitions/models.TlsCertificateStatus"
                 }
             }
         },
@@ -14513,6 +14750,25 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.DrainRequest": {
+            "type": "object",
+            "properties": {
+                "timeout_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.DrainResponse": {
+            "type": "object",
+            "properties": {
+                "running_jobs": {
+                    "type": "integer"
+                },
+                "state": {
                     "type": "string"
                 }
             }
@@ -15128,6 +15384,17 @@ const docTemplate = `{
                 }
             }
         },
+        "models.NeedsProcessRestart": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
         "models.NetworkInformation": {
             "type": "object",
             "properties": {
@@ -15189,7 +15456,6 @@ const docTemplate = `{
         },
         "models.OAuthErrorType": {
             "type": "integer",
-            "format": "int64",
             "enum": [
                 0,
                 1,
@@ -16745,6 +17011,55 @@ const docTemplate = `{
                 },
                 "enabled": {
                     "type": "boolean"
+                }
+            }
+        },
+        "models.TlsCertificateStatus": {
+            "type": "object",
+            "properties": {
+                "days_left": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "issuer": {
+                    "type": "string",
+                    "example": "Example CA"
+                },
+                "last_reload_at": {
+                    "type": "string"
+                },
+                "last_reload_error": {
+                    "type": "string"
+                },
+                "not_after": {
+                    "type": "string"
+                },
+                "not_before": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string",
+                    "example": "1234567890"
+                },
+                "source": {
+                    "type": "string",
+                    "example": "file"
+                },
+                "subject": {
+                    "type": "string",
+                    "example": "host.example.com"
+                }
+            }
+        },
+        "models.TlsReloadRequest": {
+            "type": "object",
+            "properties": {
+                "dry_run": {
+                    "type": "boolean"
+                },
+                "scope": {
+                    "type": "string",
+                    "example": "tls"
                 }
             }
         },

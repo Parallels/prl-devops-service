@@ -5,6 +5,12 @@
 # This is the production scenario. It TEMPORARILY imports ONE test identity (CN below) into the
 # System keychain and removes it at the end. It never locks, unlocks, or edits anything else.
 # Optional: SYSKC_PW="<System keychain password>" sudo -E bash ...  (only if you know it; never printed)
+#
+# Task 04a extension: phase E (upgrade survival + ACL refresh, human-run on macOS) needs two
+# same-team-ID Developer ID signed builds of the spike binary at DIFFERENT byte sizes:
+#   BIN_A=/path/signed-build-1 BIN_B=/path/signed-build-2 sudo -E bash run-as-root-system.sh
+# Optionally PRLDEVOPS=/path/prldevops (built from this repo, any arch) so step (b) exercises the
+# real `prldevops tls trust` command; without it the step falls back to raw /usr/bin/security.
 set -u
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 
@@ -22,9 +28,17 @@ O=/usr/bin/openssl
 IMPORTED=0
 
 wd() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+UPG=/usr/local/bin/prl-spike-upgrade
+RESULTS="$W/results.txt"
+probe() {
+  local s e r; s=$(date +%s)
+  r=$(wd 25 openssl s_client -connect localhost:$PORT -tls1_3 </dev/null 2>&1 | grep -c "Peer signature type")
+  e=$(date +%s)
+  if [ "$r" -gt 0 ]; then echo "  $1: ALLOWED ($((e-s))s)"; echo "$1: ALLOWED ($((e-s))s)" >>"$RESULTS"; else echo "  $1: BLOCKED ($((e-s))s)"; echo "$1: BLOCKED ($((e-s))s)" >>"$RESULTS"; fi
+}
 cleanup() {
   launchctl bootout system "$PLIST" >/dev/null 2>&1
-  rm -f "$PLIST"
+  rm -f "$PLIST" "$UPG"
   pkill -f "$W/" >/dev/null 2>&1
   if [ "$IMPORTED" = 1 ]; then
     security delete-identity -c "$CN" "$SYSKC" >/dev/null 2>&1
@@ -74,12 +88,6 @@ fi
 if [ $PL = 0 ]; then echo "  partition list SET (using $PW_USED)"; else echo "  partition list NOT set (using $PW_USED): $(tr '\n' ' ' <"$W/pl.log" | cut -c1-200)"; fi
 unset SYSKC_PW
 
-probe() {
-  local s e r; s=$(date +%s)
-  r=$(wd 25 openssl s_client -connect localhost:$PORT -tls1_3 </dev/null 2>&1 | grep -c "Peer signature type")
-  e=$(date +%s)
-  if [ "$r" -gt 0 ]; then echo "  $1: ALLOWED ($((e-s))s)"; else echo "  $1: BLOCKED ($((e-s))s)"; fi
-}
 run_daemon() { # binary description
   launchctl bootout system "$PLIST" >/dev/null 2>&1
   cat >"$PLIST" <<EOF
@@ -111,5 +119,41 @@ echo
 echo "=== D: launchd SYSTEM daemon (uid 0, no GUI session) using the REAL System keychain, NO unlock call"
 run_daemon "$BIN" "D1 Parallels-signed binary"
 run_daemon "$BAD" "D2 ad-hoc copy (negative control)"
+
+echo
+echo "=== E (task 04a): upgrade survival on the REAL System keychain"
+echo "    Question: after an upgrade replaces the binary (same team ID, new bytes), does the daemon still sign without prompts?"
+if [ -n "${BIN_A:-}" ] && [ -n "${BIN_B:-}" ] && [ -f "$BIN_A" ] && [ -f "$BIN_B" ]; then
+  echo "    binaries: A=$BIN_A B=$BIN_B"
+  codesign -dvv "$BIN_A" 2>&1 | grep -E "TeamIdentifier|Authority=Developer ID" | sed 's/^/      A: /'
+  codesign -dvv "$BIN_B" 2>&1 | grep -E "TeamIdentifier|Authority=Developer ID" | sed 's/^/      B: /'
+  mkdir -p /usr/local/bin
+  cp "$BIN_A" "$UPG"; chmod 755 "$UPG"
+  run_daemon "$UPG" "E1 baseline signed A at stable path"
+  cp "$BIN_B" "$UPG"; chmod 755 "$UPG"
+  run_daemon "$UPG" "E2a plain replace same path same team ID new bytes (the upgrade)"
+  if grep -q "E2a plain replace.*BLOCKED" "$RESULTS" 2>/dev/null; then
+    echo "    E2a BLOCKED -> (b) re-run trust for the new binary"
+    if [ -n "${PRLDEVOPS:-}" ] && [ -x "$PRLDEVOPS" ]; then
+      echo "      using prldevops tls trust"; "$PRLDEVOPS" tls trust --keychain "$SYSKC" --team-id "$TEAM" 2>&1 | sed 's/^/      /'
+    else
+      echo "      PRLDEVOPS not given; falling back to raw security set-key-partition-list (empty password)"
+      security set-key-partition-list -S "apple-tool:,apple:,codesign:,teamid:$TEAM" -s -k "" "$SYSKC" 2>&1 | cut -c1-200 | sed 's/^/      /'
+    fi
+    run_daemon "$UPG" "E2b after re-running trust"
+  else
+    echo "    E2a ALLOWED -> (b) not needed; team-ID partition list already survives the rebuild"
+  fi
+  MOVED="$W/prl-spike-upgrade-moved"
+  cp "$UPG" "$MOVED"; chmod 755 "$MOVED"
+  run_daemon "$MOVED" "E3 same bytes different path"
+  echo
+  echo "=== E results (paste this table into .ai-agents/features/tls-keychain-and-live-reload/experiments.md under S4)"
+  grep -E "^E[0-9]" "$RESULTS" 2>/dev/null | sed 's/^/  /'
+else
+  echo "  SKIP: set BIN_A and BIN_B to two Developer ID (team $TEAM) signed builds of the spike to run phase E."
+  echo "  See .ai-agents/features/tls-keychain-and-live-reload/experiments.md S4 for the exact procedure."
+fi
+
 echo
 echo "=== finished (D1 ALLOWED = System keychain is usable by the daemon without unlocking)"

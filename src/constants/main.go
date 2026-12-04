@@ -48,6 +48,17 @@ const (
 	DEFAULT_REVERSE_PROXY_HOST                   = "0.0.0.0"
 	DEFAULT_NOTIFICATION_REFRESH_INTERVAL_IN_SEC = 5
 	DEFAULT_VM_CACHE_REFRESH_INTERVAL_SECONDS    = 300 // 5 minutes
+	// DEFAULT_TLS_CERT_RELOAD_INTERVAL_SECONDS is how often the certificate
+	// source is re-checked (timer + stat/SHA-256 poll of the PEM files).
+	DEFAULT_TLS_CERT_RELOAD_INTERVAL_SECONDS = 60
+	// DEFAULT_CONFIG_RELOAD_INTERVAL_SECONDS is how often the configuration
+	// file is polled for change (stat + SHA-256). 0 disables the timer;
+	// explicit reloads (SIGHUP, admin endpoint) still apply.
+	DEFAULT_CONFIG_RELOAD_INTERVAL_SECONDS = 5
+
+	// DEFAULT_DRAIN_TIMEOUT_SECONDS bounds how long a drained node waits for
+	// its running jobs before a restart stops the wait (task 07 upgrade flow).
+	DEFAULT_DRAIN_TIMEOUT_SECONDS = 300
 
 	// ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS drives the orchestrator's dedicated
 	// live VM refetch loop (bypassing host caches). Defaults to 5 minutes, mirroring
@@ -106,6 +117,16 @@ const (
 	TLS_PORT_ENV_VAR                                        = "TLS_PORT"
 	TLS_CERTIFICATE_ENV_VAR                                 = "TLS_CERTIFICATE"
 	TLS_PRIVATE_KEY_ENV_VAR                                 = "TLS_PRIVATE_KEY"
+	TLS_CERTIFICATE_SOURCE_ENV_VAR                          = "TLS_CERTIFICATE_SOURCE"
+	TLS_CERTIFICATE_FILE_ENV_VAR                            = "TLS_CERTIFICATE_FILE"
+	TLS_PRIVATE_KEY_FILE_ENV_VAR                            = "TLS_PRIVATE_KEY_FILE"
+	TLS_CERT_RELOAD_INTERVAL_ENV_VAR                        = "TLS_CERT_RELOAD_INTERVAL"
+	CONFIG_RELOAD_INTERVAL_SECONDS_ENV_VAR                  = "CONFIG_RELOAD_INTERVAL_SECONDS"
+	DRAIN_TIMEOUT_ENV_VAR                                   = "DRAIN_TIMEOUT"
+	TLS_KEYCHAIN_ENV_VAR                                    = "TLS_KEYCHAIN"
+	TLS_KEYCHAIN_IDENTITY_LABEL_ENV_VAR                     = "TLS_KEYCHAIN_IDENTITY_LABEL"
+	TLS_KEYCHAIN_IDENTITY_SHA1_ENV_VAR                      = "TLS_KEYCHAIN_IDENTITY_SHA1"
+	TLS_KEYCHAIN_ISSUER_CN_ENV_VAR                          = "TLS_KEYCHAIN_ISSUER_CN"
 	TLS_DISABLE_VALIDATION_ENV_VAR                          = "TLS_DISABLE_VALIDATION"
 	DISABLE_HTTP_WHEN_TLS_ENV_VAR                           = "DISABLE_HTTP_WHEN_TLS"
 	ROOT_PASSWORD_ENV_VAR                                   = "ROOT_PASSWORD"
@@ -182,6 +203,15 @@ const (
 	CLONE_COMMAND                      = "clone"
 	INIT_ORCHESTRATOR_CLIENT_COMMAND   = "init-orchestrator-client"
 	REGISTER_WITH_ORCHESTRATOR_COMMAND = "register-with-orchestrator"
+	TLS_COMMAND                        = "tls"
+	TLS_INSPECT_SUBCOMMAND             = "inspect"
+	TLS_TRUST_SUBCOMMAND               = "trust"
+	KEYCHAIN_FLAG                      = "keychain"
+	KEYCHAIN_LABEL_FLAG                = "label"
+	KEYCHAIN_SHA1_FLAG                 = "sha1"
+	KEYCHAIN_ISSUER_CN_FLAG            = "issuer-cn"
+	TEAM_ID_FLAG                       = "team-id"
+	DRY_RUN_FLAG                       = "dry-run"
 
 	TEST_FLAG                       = "test"
 	TEST_CATALOG_PROVIDERS_FLAG     = "catalog-providers"

@@ -2,12 +2,14 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
 	"github.com/Parallels/prl-devops-service/constants"
 	datainterfaces "github.com/Parallels/prl-devops-service/data/interfaces"
 	data_models "github.com/Parallels/prl-devops-service/data/models"
+	"github.com/Parallels/prl-devops-service/drain"
 	"github.com/Parallels/prl-devops-service/helpers"
 	"github.com/Parallels/prl-devops-service/mappers"
 	global_models "github.com/Parallels/prl-devops-service/models"
@@ -15,6 +17,11 @@ import (
 )
 
 var globalJobManagerService *JobManagerService
+
+// ErrDraining is returned by the job-creation funnels while the node is
+// drained (task 07): admission is closed, running jobs are untouched.
+// Controllers map it to 503 + Retry-After (controllers.ReturnDrainingError).
+var ErrDraining = errors.New("node is draining: new jobs are temporarily refused")
 
 type JobManagerService struct {
 	apiCtx basecontext.ApiContext
@@ -81,6 +88,10 @@ func (jms *JobManagerService) Stop() error {
 }
 
 func (jms *JobManagerService) CreateNewJob(owner string, jobType string, jobOperation string, action string) (*data_models.Job, error) {
+	if drain.IsDraining() {
+		return nil, ErrDraining
+	}
+
 	job := data_models.Job{
 		Owner:        owner,
 		OwnerNode:    helpers.NodeID(),
@@ -101,6 +112,10 @@ func (jms *JobManagerService) CreateNewJob(owner string, jobType string, jobOper
 }
 
 func (jms *JobManagerService) CreateOrchestratorJob(owner string, jobType string, jobOperation string, action string, externalJobID string) (*data_models.Job, error) {
+	if drain.IsDraining() {
+		return nil, ErrDraining
+	}
+
 	job := data_models.Job{
 		ID:                externalJobID,
 		Owner:             owner,
