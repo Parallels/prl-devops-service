@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 // node configures the process as a node with the given modules and a private data folder, and no key.
 func node(t *testing.T, modules string, extra map[string]string) string {
 	t.Helper()
+	skipWithoutHostModule(t)
 	reset()
 	t.Cleanup(reset)
 	dir := t.TempDir()
@@ -132,4 +134,13 @@ func TestConcurrentFirstUseAgreesOnOneKey(t *testing.T) {
 	reset()
 	onDisk, _, _ := Resolve()
 	assert.Equal(t, onDisk, final)
+}
+
+// The host module only exists on macOS (config.GetEnabledModules strips it elsewhere, even when listed), so a
+// host-only node, the one shape that generates its own key, cannot be built on Linux or Windows.
+func skipWithoutHostModule(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "darwin" {
+		t.Skip("the host module, and so a host-only node, exists only on macOS")
+	}
 }

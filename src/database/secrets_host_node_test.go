@@ -2,6 +2,7 @@ package database
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
@@ -39,6 +40,9 @@ func openNodeDB(t *testing.T, modules string) (*GormDatabase, DatabaseConfig) {
 }
 
 func TestHostOnlyNodeWithoutAKeyStillEncryptsWhatItStores(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("the host module, and so a host-only node, exists only on macOS")
+	}
 	g, cfg := openNodeDB(t, "api,cors,host,cache")
 	require.NotEmpty(t, cfg.SecretKey, "a host-only node gets a local key")
 	ctx := basecontext.NewBaseContext()

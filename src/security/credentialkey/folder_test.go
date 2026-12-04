@@ -2,6 +2,7 @@ package credentialkey_test
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/Parallels/prl-devops-service/constants"
@@ -13,6 +14,9 @@ import (
 // The key lives in the node's data folder, which database.DefaultDataFolder defines and this package cannot
 // import. If the two ever drift, a node would look for its key somewhere its data is not.
 func TestKeyLivesInTheDatabaseDataFolder(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("the host module, and so a host-only node, exists only on macOS")
+	}
 	for _, folder := range []string{t.TempDir(), ""} { // set, then unset (home / service default)
 		t.Setenv(constants.ENABLED_MODULES_ENV_VAR, "api,host")
 		t.Setenv(constants.DATABASE_FOLDER_ENV_VAR, folder)
