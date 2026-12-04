@@ -197,3 +197,27 @@ func CalculatePrivateKeyThumbprint(privateKey *rsa.PrivateKey) (string, error) {
 	hash := sha1.Sum(publicKeyDer) // #nosec G401 This is not a cryptographic function, it is used to calculate the certificate thumbprint
 	return hex.EncodeToString(hash[:]), nil
 }
+
+// LooksLikeCiphertext reports whether a stored value has the shape EncryptStringToText produces: base64 of
+// at least one RSA block (256 bytes for a 2048-bit key). It tells a stored ciphertext from a clear-text
+// value written before encryption existed. It says nothing about which key sealed it.
+func LooksLikeCiphertext(value string) bool {
+	decoded, err := base64.StdEncoding.DecodeString(value)
+	return err == nil && len(decoded) >= 256
+}
+
+// GenPrivateRsaKeyPEM returns a new RSA private key PEM in memory, for callers that must control how and
+// with which permissions it reaches the disk.
+func GenPrivateRsaKeyPEM(size int) (string, error) {
+	if size <= 0 {
+		size = 2048
+	}
+	privKey, err := rsa.GenerateKey(rand.Reader, size)
+	if err != nil {
+		return "", err
+	}
+	return string(pem.EncodeToMemory(&pem.Block{
+		Type:  "RSA PRIVATE KEY",
+		Bytes: x509.MarshalPKCS1PrivateKey(privKey),
+	})), nil
+}

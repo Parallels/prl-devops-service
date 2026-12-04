@@ -85,3 +85,26 @@ api,cors,orchestrator,catalog_manager
 api,cors,catalog_manager
 {{- end -}}
 {{- end }}
+
+{{/*
+True when the service runs on PostgreSQL, where the local PVC is not needed.
+*/}}
+{{- define "helm.postgresEnabled" -}}
+{{- if eq (.Values.database.type | toString) "postgres" }}true{{- end }}
+{{- end }}
+
+{{/*
+Mount the database PVC only when storage.databasePath is set and PostgreSQL is not in use.
+*/}}
+{{- define "helm.usePvc" -}}
+{{- if and .Values.storage.databasePath (not (include "helm.postgresEnabled" .)) }}true{{- end }}
+{{- end }}
+
+{{/*
+Keep rendering an already-existing PVC after switching to PostgreSQL so Helm does not delete it.
+*/}}
+{{- define "helm.keepExistingPvc" -}}
+{{- if and .Values.storage.databasePath (include "helm.postgresEnabled" .) }}
+{{- if lookup "v1" "PersistentVolumeClaim" (include "helm.namespace" .) (include "helm.fullname" .) }}true{{- end }}
+{{- end }}
+{{- end }}

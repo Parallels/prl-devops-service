@@ -43,9 +43,9 @@ spec:
       serviceAccountName: {{ include "helm.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      {{- if or .Values.storage.databasePath .Values.secretProviderClass.name }}
+      {{- if or (include "helm.usePvc" .) .Values.secretProviderClass.name }}
       volumes:
-        {{- if .Values.storage.databasePath }}
+        {{- if include "helm.usePvc" . }}
         - name: db-storage
           persistentVolumeClaim:
             claimName: {{ include "helm.fullname" . }}
@@ -319,9 +319,9 @@ spec:
               port: {{ .Values.service.targetPort }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if or .Values.storage.databasePath .Values.secretProviderClass.name }}
+          {{- if or (include "helm.usePvc" .) .Values.secretProviderClass.name }}
           volumeMounts:
-            {{- if .Values.storage.databasePath }}
+            {{- if include "helm.usePvc" . }}
             - mountPath: {{ .Values.storage.databasePath }}
               name: db-storage
             {{- end }}

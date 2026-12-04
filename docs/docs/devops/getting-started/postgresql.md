@@ -22,6 +22,15 @@ legacy `data.json` play no role. Multiple replicas sharing one
 database is the target deployment once the backend is enabled
 ([Kubernetes setup guide]({{ site.baseurl }}/docs/devops/getting-started/kubernetes/)).
 
+## Encryption key for stored credentials
+
+Every replica that shares the database must run with the **same** `ENCRYPTION_PRIVATE_KEY`. It encrypts the
+credentials the service stores (hosts, catalog managers, reverse proxy TLS keys, catalog providers); a replica
+with another key cannot read what the others wrote. A PostgreSQL node never generates a key of its own, so
+without one these credentials are stored in clear text. Keep the key outside the database and its backups. See
+[Stored credentials are encrypted]({{ site.baseurl }}/docs/devops/getting-started/database-upgrade/#stored-credentials-are-encrypted)
+and [What can go wrong]({{ site.baseurl }}/docs/devops/getting-started/database-upgrade/#what-can-go-wrong).
+
 ## Prerequisites
 
 - A PostgreSQL server. The service's CI suite exercises PostgreSQL 16;

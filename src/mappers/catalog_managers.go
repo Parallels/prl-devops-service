@@ -1,14 +1,19 @@
 package mappers
 
 import (
-	"github.com/Parallels/prl-devops-service/config"
+	"fmt"
+
 	data_models "github.com/Parallels/prl-devops-service/data/models"
 	"github.com/Parallels/prl-devops-service/helpers"
 	"github.com/Parallels/prl-devops-service/models"
 	"github.com/Parallels/prl-devops-service/security"
+	"github.com/Parallels/prl-devops-service/security/credentialkey"
 )
 
-func ToCatalogManagerResponse(mgr *data_models.CatalogManager, includeCredentials bool) *models.CatalogManager {
+// ToCatalogManagerResponse never returns a credential. A stored username, password or API key is shown as a
+// mask so a client can tell one is set; the real values only ever leave the service toward the catalog
+// manager they belong to (controllers.getCatalogManagerAuthorizer), never in an API response.
+func ToCatalogManagerResponse(mgr *data_models.CatalogManager) *models.CatalogManager {
 	if mgr == nil {
 		return nil
 	}
@@ -27,51 +32,48 @@ func ToCatalogManagerResponse(mgr *data_models.CatalogManager, includeCredential
 		UpdatedAt:            mgr.UpdatedAt,
 	}
 
-	if includeCredentials {
-		cfg := config.Get()
-		res.Username = mgr.Username
-		if mgr.Password != "" && cfg.EncryptionPrivateKey() != "" {
-			if decrypted, err := security.DecryptStringFromText(cfg.EncryptionPrivateKey(), mgr.Password); err == nil {
-				res.Password = decrypted
-			}
-		} else {
-			res.Password = mgr.Password
-		}
-
-		if mgr.ApiKey != "" && cfg.EncryptionPrivateKey() != "" {
-			if decrypted, err := security.DecryptStringFromText(cfg.EncryptionPrivateKey(), mgr.ApiKey); err == nil {
-				res.ApiKey = decrypted
-			}
-		} else {
-			res.ApiKey = mgr.ApiKey
-		}
-	} else {
-		// Just a visual indicator that it exists
-		if mgr.Username != "" {
-			res.Username = "********"
-		}
-		if mgr.Password != "" {
-			res.Password = "********"
-		}
-		if mgr.ApiKey != "" {
-			res.ApiKey = "********"
-		}
+	if mgr.Username != "" {
+		res.Username = "********"
+	}
+	if mgr.Password != "" {
+		res.Password = "********"
+	}
+	if mgr.ApiKey != "" {
+		res.ApiKey = "********"
 	}
 
 	return res
 }
 
-func ToCatalogManagerResponseList(mgrs []data_models.CatalogManager, includeCredentials bool) []models.CatalogManager {
+func ToCatalogManagerResponseList(mgrs []data_models.CatalogManager) []models.CatalogManager {
 	res := make([]models.CatalogManager, 0, len(mgrs))
 	for _, m := range mgrs {
-		res = append(res, *ToCatalogManagerResponse(&m, includeCredentials))
+		res = append(res, *ToCatalogManagerResponse(&m))
 	}
 	return res
 }
 
-func FromCatalogManagerRequest(req *models.CatalogManagerRequest) *data_models.CatalogManager {
+// sealCatalogManagerSecret encrypts one credential for storage. An empty input is not a credential.
+// With a key, any encryption failure is an error: a credential is never silently dropped or downgraded.
+// Without a key it is stored as given, as earlier versions did.
+func sealCatalogManagerSecret(plain string) (string, error) {
+	if plain == "" {
+		return "", nil
+	}
+	key := credentialkey.Key()
+	if key == "" {
+		return plain, nil // no ENCRYPTION_PRIVATE_KEY: stored unencrypted, as before
+	}
+	sealed, err := security.EncryptStringToText(key, plain)
+	if err != nil {
+		return "", fmt.Errorf("encrypting catalog manager credential: %w", err)
+	}
+	return sealed, nil
+}
+
+func FromCatalogManagerRequest(req *models.CatalogManagerRequest) (*data_models.CatalogManager, error) {
 	if req == nil {
-		return nil
+		return nil, nil
 	}
 
 	res := &data_models.CatalogManager{
@@ -86,35 +88,32 @@ func FromCatalogManagerRequest(req *models.CatalogManagerRequest) *data_models.C
 		RequiredClaims:       req.RequiredClaims,
 	}
 
-	cfg := config.Get()
-
-	// Encrypt the credentials if present
-	if req.Password != "" {
-		if cfg.EncryptionPrivateKey() != "" {
-			if encrypted, err := security.EncryptStringToText(cfg.EncryptionPrivateKey(), req.Password); err == nil {
-				res.Password = encrypted
-			}
-		} else {
-			res.Password = req.Password
-		}
+	var err error
+	if res.Password, err = sealCatalogManagerSecret(req.Password); err != nil {
+		return nil, err
+	}
+	if res.ApiKey, err = sealCatalogManagerSecret(req.ApiKey); err != nil {
+		return nil, err
 	}
 
-	if req.ApiKey != "" {
-		if cfg.EncryptionPrivateKey() != "" {
-			if encrypted, err := security.EncryptStringToText(cfg.EncryptionPrivateKey(), req.ApiKey); err == nil {
-				res.ApiKey = encrypted
-			}
-		} else {
-			res.ApiKey = req.ApiKey
-		}
-	}
-
-	return res
+	return res, nil
 }
 
-func UpdateCatalogManagerFromRequest(mgr *data_models.CatalogManager, req *models.CatalogManagerRequest) {
+// UpdateCatalogManagerFromRequest applies req to mgr. Credentials are only replaced when the request carries
+// them (a normal update must not wipe them); when it does, they are stored encrypted or the update fails and
+// mgr keeps its previous credentials.
+func UpdateCatalogManagerFromRequest(mgr *data_models.CatalogManager, req *models.CatalogManagerRequest) error {
 	if mgr == nil || req == nil {
-		return
+		return nil
+	}
+
+	password, err := sealCatalogManagerSecret(req.Password)
+	if err != nil {
+		return err
+	}
+	apiKey, err := sealCatalogManagerSecret(req.ApiKey)
+	if err != nil {
+		return err
 	}
 
 	mgr.Name = req.Name
@@ -125,28 +124,12 @@ func UpdateCatalogManagerFromRequest(mgr *data_models.CatalogManager, req *model
 	mgr.Username = req.Username
 	mgr.Global = req.Global
 	mgr.RequiredClaims = req.RequiredClaims
-
-	cfg := config.Get()
-
-	// Only update credentials if they are provided (prevent wiping them out on normal updates)
-	if req.Password != "" {
-		if cfg.EncryptionPrivateKey() != "" {
-			if encrypted, err := security.EncryptStringToText(cfg.EncryptionPrivateKey(), req.Password); err == nil {
-				mgr.Password = encrypted
-			}
-		} else {
-			mgr.Password = req.Password
-		}
+	if password != "" {
+		mgr.Password = password
+	}
+	if apiKey != "" {
+		mgr.ApiKey = apiKey
 	}
 
-	if req.ApiKey != "" {
-		if cfg.EncryptionPrivateKey() != "" {
-			if encrypted, err := security.EncryptStringToText(cfg.EncryptionPrivateKey(), req.ApiKey); err == nil {
-				mgr.ApiKey = encrypted
-			}
-		} else {
-			mgr.ApiKey = req.ApiKey
-		}
-	}
-
+	return nil
 }

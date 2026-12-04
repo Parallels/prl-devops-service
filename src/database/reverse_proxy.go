@@ -252,11 +252,12 @@ func (g *GormDatabase) UpdateReverseProxyHost(ctx basecontext.ApiContext, rpHost
 	// (the naive map loop wrote literal "null" into the column — caught by
 	// the parity suite, which compares reloaded content).
 	if rpHost.Tls != nil {
-		b, err := json.Marshal(rpHost.Tls)
+		// Value() seals the private key; a plain json.Marshal would store it in clear.
+		stored, err := rpHost.Tls.Value()
 		if err != nil {
-			return nil, mapGormError(err, nil, nil)
+			return nil, err
 		}
-		set["tls"] = string(b)
+		set["tls"] = stored
 	}
 	if rpHost.Cors != nil {
 		b, err := json.Marshal(rpHost.Cors)

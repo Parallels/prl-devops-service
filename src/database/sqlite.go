@@ -3,6 +3,7 @@ package database
 import (
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -31,6 +32,10 @@ func newSQLiteConnection(ctx basecontext.ApiContext, cfg DatabaseConfig) (*gorm.
 		if err := helpers.CreateDirIfNotExist(filepath.Dir(path)); err != nil {
 			return nil, errors.NewWithCode(fmt.Sprintf("failed to create sqlite directory %s: %v", redactPath(filepath.Dir(path)), err), 500)
 		}
+	}
+
+	if path != MemoryPath && !strings.HasPrefix(path, "file:") {
+		restrictToOwner(ctx, path) // a new file is born private; an old one is tightened
 	}
 
 	db, err := gorm.Open(sqlite.Open(buildSQLiteDSN(path)), gormConfig(ctx))
@@ -67,9 +72,44 @@ func newSQLiteConnection(ctx basecontext.ApiContext, cfg DatabaseConfig) (*gorm.
 			Close(ctx, db) // no leaked -wal/-shm holders
 			return nil, err
 		}
+		for _, side := range []string{path + "-wal", path + "-shm"} {
+			restrictToOwner(ctx, side) // the journal holds the same data as the database
+		}
 	}
 
 	return db, nil
+}
+
+// restrictToOwner makes a database file readable by its owner only. The file holds password hashes, API-key
+// hashes and encrypted credentials, and the process that owns it is the only reader it needs. A missing file is
+// created empty with mode 0600 first (an empty file is a valid new SQLite database), so it is never briefly
+// world-readable; an existing file that is open to group or others is tightened. SQLite gives its -wal and -shm
+// files the mode of the database. A failure is logged, never fatal: a database that cannot be chmod-ed (not the
+// owner, a mount without permissions) must still start.
+func restrictToOwner(ctx basecontext.ApiContext, path string) {
+	info, err := os.Stat(path)
+	if os.IsNotExist(err) {
+		if strings.HasSuffix(path, "-wal") || strings.HasSuffix(path, "-shm") {
+			return // only exists while SQLite has the database open
+		}
+		f, cerr := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if cerr != nil {
+			if !os.IsExist(cerr) {
+				ctx.LogWarnf("[Database] could not pre-create %s with owner-only permissions: %v", redactPath(path), cerr)
+			}
+			return
+		}
+		_ = f.Close()
+		return
+	}
+	if err != nil || info.Mode().Perm()&0o077 == 0 {
+		return
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		ctx.LogWarnf("[Database] %s is readable by other users (mode %o) and could not be restricted: %v", redactPath(path), info.Mode().Perm(), err)
+		return
+	}
+	ctx.LogInfof("[Database] restricted %s to its owner (was mode %o)", redactPath(path), info.Mode().Perm())
 }
 
 // buildSQLiteDSN quotes the path via url.URL Opaque so spaces (macOS reality:

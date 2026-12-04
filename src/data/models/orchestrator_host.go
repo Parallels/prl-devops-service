@@ -27,7 +27,7 @@ type OrchestratorHost struct {
 	ParallelsDesktopLicensed  bool                            `json:"parallels_desktop_licensed,omitempty"`
 	HasWebsocketEvents        bool                            `json:"has_websocket_events"`
 	IsLocal                   bool                            `json:"is_local,omitempty"`
-	Authentication            *OrchestratorHostAuthentication `json:"authentication,omitempty" gorm:"serializer:json"`
+	Authentication            *OrchestratorHostAuthentication `json:"authentication,omitempty" gorm:"type:text"` // password/api_key sealed at rest (secrets.go)
 	Resources                 *HostResources                  `json:"resources,omitempty" gorm:"serializer:json"`
 	State                     string                          `json:"state,omitempty"`
 	LastUnhealthy             string                          `json:"last_seen,omitempty"`
