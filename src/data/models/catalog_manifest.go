@@ -13,7 +13,7 @@ type CatalogManifest struct {
 	PackFile                string                       `json:"pack_path,omitempty"`
 	MetadataFile            string                       `json:"metadata_path,omitempty"`
 	Type                    string                       `json:"type"`
-	Provider                *CatalogManifestProvider     `json:"provider" gorm:"serializer:json"`
+	Provider                *CatalogManifestProvider     `json:"provider" gorm:"type:text"` // credentials sealed at rest (secrets_provider.go)
 	Size                    int64                        `json:"size"`
 	RequiredRoles           []string                     `json:"required_roles" gorm:"serializer:json"`
 	RequiredClaims          []string                     `json:"required_claims" gorm:"serializer:json"`

@@ -16,6 +16,7 @@ import (
 	"github.com/Parallels/prl-devops-service/serviceprovider"
 
 	"github.com/Parallels/prl-devops-service/database/legacy_migrator"
+	"github.com/Parallels/prl-devops-service/security/credentialkey"
 	"gorm.io/gorm"
 )
 
@@ -109,6 +110,33 @@ func runLegacyDataMigration(ctx basecontext.ApiContext) error {
 	}
 	if report.DryRun {
 		legacy_migrator.ReportDryRun(ctx, report)
+		return nil
 	}
+	if report.Skipped {
+		return nil // nothing was imported (absent, empty or already migrated)
+	}
+	sealImportedSecrets(ctx, gdb)
 	return nil
+}
+
+// legacySecretKey is the credential encryption key, a seam for tests.
+var legacySecretKey = credentialkey.Key
+
+// sealImportedSecrets encrypts the credentials the import has just copied. The old store kept them in clear text
+// (or, for catalog managers, encrypted only when a key was set), and the clear-text sweep that runs when the
+// database connects ran BEFORE this import, so without this the imported rows would stay in clear until the next
+// restart. It never fails the boot: a problem is logged and the rows stay as imported.
+func sealImportedSecrets(ctx basecontext.ApiContext, gdb *gorm.DB) {
+	key := legacySecretKey()
+	rep, err := database.SealLegacySecrets(ctx, gdb, key)
+	if err != nil {
+		ctx.LogErrorf("[Security] encrypting the credentials imported from the legacy store failed: %v", err)
+		return
+	}
+	if rep.Sealed > 0 {
+		ctx.LogInfof("[Security] encrypted %d credential record(s) imported from the legacy store", rep.Sealed)
+	}
+	if key == "" && rep.Plaintext() > 0 {
+		ctx.LogWarnf("[Security] %d imported record(s) hold credentials in clear text because ENCRYPTION_PRIVATE_KEY is not set; set it and restart to encrypt them", rep.Plaintext())
+	}
 }

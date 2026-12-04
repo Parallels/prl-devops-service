@@ -9,6 +9,7 @@ import (
 	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/Parallels/prl-devops-service/data"
 	"github.com/Parallels/prl-devops-service/database"
+	"github.com/Parallels/prl-devops-service/security/credentialkey"
 	"gorm.io/gorm"
 )
 
@@ -147,6 +148,7 @@ func (s *ServiceProvider) selectDatabaseBackend(ctx basecontext.ApiContext, newL
 			}
 		}
 		if s.SQLDatabase != nil {
+			s.sealLegacySecrets(ctx)
 			s.JsonDatabase = database.NewGormDatabase(ctx, s.SQLDatabase)
 			s.legacyDatabase = nil
 			return
@@ -162,4 +164,29 @@ func (s *ServiceProvider) selectDatabaseBackend(ctx basecontext.ApiContext, newL
 // FromApplicationConfig reads it (lower+trim; env > flag > config key).
 func isLegacyBackendSelected() bool {
 	return strings.EqualFold(strings.TrimSpace(config.Get().DatabaseType()), database.DBTypeLegacy)
+}
+
+// sealLegacySecrets encrypts credentials that earlier versions stored in clear text (host authentication,
+// reverse proxy TLS keys, catalog manager credentials). It never blocks boot: a failure is logged and the
+// rows stay as they were. Values are never logged, only counts.
+func (s *ServiceProvider) sealLegacySecrets(ctx basecontext.ApiContext) {
+	key, source, keyPath := credentialkey.Resolve()
+	if source == credentialkey.SourceLocal {
+		ctx.LogInfof("[Security] ENCRYPTION_PRIVATE_KEY is not set; this host-only node uses a locally generated credential key (%s). Back it up with the database: without it stored credentials cannot be read", keyPath)
+	}
+	rep, err := database.SealLegacySecrets(ctx, s.SQLDatabase, key)
+	if err != nil {
+		ctx.LogErrorf("[Security] checking stored credentials for clear text failed: %v", err)
+		return
+	}
+	if rep.Sealed > 0 {
+		ctx.LogInfof("[Security] encrypted %d stored credential record(s) that were saved in clear text by an earlier version", rep.Sealed)
+	}
+	if rep.Unreadable > 0 {
+		ctx.LogErrorf("[Security] %d stored credential(s) are encrypted with a different ENCRYPTION_PRIVATE_KEY and cannot be read; they were left untouched. Restore the original key", rep.Unreadable)
+	}
+	if key == "" && rep.Plaintext() > 0 {
+		ctx.LogWarnf("[Security] %d record(s) hold credentials in CLEAR TEXT (host authentication: %d, reverse proxy TLS keys: %d, catalog managers: %d, catalog provider credentials: %d) and ENCRYPTION_PRIVATE_KEY is not set. Set it and restart to encrypt them; until then new credentials are stored in clear text",
+			rep.Plaintext(), rep.HostAuthentication, rep.ReverseProxyTls, rep.CatalogManagers, rep.ManifestProviders)
+	}
 }

@@ -28,6 +28,7 @@ import (
 	"github.com/Parallels/prl-devops-service/models"
 	"github.com/Parallels/prl-devops-service/restapi"
 	"github.com/Parallels/prl-devops-service/security"
+	"github.com/Parallels/prl-devops-service/security/credentialkey"
 	"github.com/Parallels/prl-devops-service/serviceprovider"
 	"github.com/Parallels/prl-devops-service/serviceprovider/apiclient"
 	"github.com/cjlapao/common-go/helper/http_helper"
@@ -443,7 +444,7 @@ func GetCatalogManagersHandler() restapi.ControllerHandler {
 
 		// determine if we should show credentials (e.g if they are an admin or owner)
 		// For list, we'll obscure it to be safe, they can GET individually if they want to view details
-		response := mappers.ToCatalogManagerResponseList(filteredMgrs, false)
+		response := mappers.ToCatalogManagerResponseList(filteredMgrs)
 
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(response)
@@ -527,7 +528,7 @@ func GetCatalogManagerByIdHandler() restapi.ControllerHandler {
 			return
 		}
 
-		response := mappers.ToCatalogManagerResponse(mgr, false)
+		response := mappers.ToCatalogManagerResponse(mgr)
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(response)
 	}
@@ -558,7 +559,11 @@ func CreateCatalogManagerHandler() restapi.ControllerHandler {
 
 		user := ctx.GetUser()
 
-		newMgr := mappers.FromCatalogManagerRequest(&req)
+		newMgr, err := mappers.FromCatalogManagerRequest(&req)
+		if err != nil {
+			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
+			return
+		}
 		newMgr.OwnerID = user.ID
 		newMgr.CreatedAt = helpers.GetUtcCurrentDateTime()
 		newMgr.UpdatedAt = helpers.GetUtcCurrentDateTime()
@@ -581,7 +586,12 @@ func CreateCatalogManagerHandler() restapi.ControllerHandler {
 			}
 		}
 
-		if err := validateCatalogManagerConnection(ctx, newMgr.URL, newMgr.Username, decryptCatalogManagerSecret(newMgr.Password), decryptCatalogManagerSecret(newMgr.ApiKey)); err != nil {
+		plainPassword, plainApiKey, err := decryptCatalogManagerCredentials(*newMgr)
+		if err != nil {
+			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
+			return
+		}
+		if err := validateCatalogManagerConnection(ctx, newMgr.URL, newMgr.Username, plainPassword, plainApiKey); err != nil {
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusBadRequest))
 			return
 		}
@@ -599,7 +609,7 @@ func CreateCatalogManagerHandler() restapi.ControllerHandler {
 		}
 
 		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(mappers.ToCatalogManagerResponse(newMgr, false))
+		_ = json.NewEncoder(w).Encode(mappers.ToCatalogManagerResponse(newMgr))
 	}
 }
 
@@ -664,7 +674,10 @@ func UpdateCatalogManagerHandler() restapi.ControllerHandler {
 		}
 
 		updatedMgr := *mgr
-		mappers.UpdateCatalogManagerFromRequest(&updatedMgr, &req)
+		if err := mappers.UpdateCatalogManagerFromRequest(&updatedMgr, &req); err != nil {
+			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
+			return
+		}
 		updatedMgr.UpdatedAt = helpers.GetUtcCurrentDateTime()
 
 		if err := validateCatalogManagerUrl(updatedMgr.URL); err != nil {
@@ -672,7 +685,12 @@ func UpdateCatalogManagerHandler() restapi.ControllerHandler {
 			return
 		}
 
-		if err := validateCatalogManagerConnection(ctx, updatedMgr.URL, updatedMgr.Username, decryptCatalogManagerSecret(updatedMgr.Password), decryptCatalogManagerSecret(updatedMgr.ApiKey)); err != nil {
+		plainPassword, plainApiKey, err := decryptCatalogManagerCredentials(updatedMgr)
+		if err != nil {
+			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
+			return
+		}
+		if err := validateCatalogManagerConnection(ctx, updatedMgr.URL, updatedMgr.Username, plainPassword, plainApiKey); err != nil {
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusBadRequest))
 			return
 		}
@@ -686,7 +704,7 @@ func UpdateCatalogManagerHandler() restapi.ControllerHandler {
 		}
 
 		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(mappers.ToCatalogManagerResponse(mgr, false))
+		_ = json.NewEncoder(w).Encode(mappers.ToCatalogManagerResponse(mgr))
 	}
 }
 
@@ -1020,27 +1038,45 @@ func buildCatalogManagerTargetUrl(baseURL string, endpointPath string, rawQuery 
 	return parsedURL.String(), nil
 }
 
-func decryptCatalogManagerSecret(value string) string {
+// decryptCatalogManagerSecret returns the clear value of a stored catalog manager credential, for use toward
+// the catalog manager it belongs to (never for an API response). Every node decrypts with its OWN
+// ENCRYPTION_PRIVATE_KEY and passes the clear value on, so nodes configured with different keys still work
+// together. A value that is a ciphertext but cannot be opened is an error: handing the ciphertext on as if
+// it were a password would only fail later and far from the cause. A value that is not a ciphertext is a
+// credential stored in clear text by an earlier version and is returned as is (the startup backfill encrypts it).
+func decryptCatalogManagerSecret(value string) (string, error) {
 	if value == "" {
-		return ""
+		return "", nil
 	}
 
-	cfg := config.Get()
-	if cfg == nil || cfg.EncryptionPrivateKey() == "" {
-		return value
+	if key := credentialkey.Key(); key != "" {
+		if decrypted, err := security.DecryptStringFromText(key, value); err == nil {
+			return decrypted, nil
+		}
+	}
+	if security.LooksLikeCiphertext(value) {
+		return "", errors.New("stored catalog manager credential cannot be decrypted: check that ENCRYPTION_PRIVATE_KEY is the key that was used to store it")
 	}
 
-	decrypted, err := security.DecryptStringFromText(cfg.EncryptionPrivateKey(), value)
-	if err != nil {
-		return value
-	}
+	return value, nil
+}
 
-	return decrypted
+// decryptCatalogManagerCredentials opens both stored credentials of a manager.
+func decryptCatalogManagerCredentials(manager data_models.CatalogManager) (password string, apiKey string, err error) {
+	if password, err = decryptCatalogManagerSecret(manager.Password); err != nil {
+		return "", "", err
+	}
+	if apiKey, err = decryptCatalogManagerSecret(manager.ApiKey); err != nil {
+		return "", "", err
+	}
+	return password, apiKey, nil
 }
 
 func getCatalogManagerAuthorizer(ctx basecontext.ApiContext, manager data_models.CatalogManager, targetUrl string) (*apiclient.HttpClientServiceAuthorizer, error) {
-	password := decryptCatalogManagerSecret(manager.Password)
-	apiKey := decryptCatalogManagerSecret(manager.ApiKey)
+	password, apiKey, err := decryptCatalogManagerCredentials(manager)
+	if err != nil {
+		return nil, err
+	}
 
 	client := apiclient.NewHttpClient(ctx)
 	if apiKey != "" {
@@ -1064,8 +1100,10 @@ func buildCatalogManagerConnection(manager data_models.CatalogManager) (string, 
 		return "", errors.New("catalog manager url is required")
 	}
 
-	password := decryptCatalogManagerSecret(manager.Password)
-	apiKey := decryptCatalogManagerSecret(manager.ApiKey)
+	password, apiKey, err := decryptCatalogManagerCredentials(manager)
+	if err != nil {
+		return "", err
+	}
 
 	if apiKey != "" {
 		return fmt.Sprintf("host=%s@%s", apiKey, host), nil

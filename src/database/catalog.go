@@ -590,9 +590,10 @@ func (g *GormDatabase) UpdateCatalogManifestProvider(ctx basecontext.ApiContext,
 	if err != nil {
 		return err
 	}
-	set, err := catalogJSON("provider", provider)
+	// Value() moves the credentials into the sealed envelope; a plain json.Marshal would store them in clear.
+	stored, err := provider.Value()
 	if err != nil {
 		return err
 	}
-	return g.catalogSetColumn(found.ID, set)
+	return g.catalogSetColumn(found.ID, map[string]interface{}{"provider": stored})
 }

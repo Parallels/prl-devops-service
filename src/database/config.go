@@ -10,6 +10,7 @@ import (
 
 	"github.com/Parallels/prl-devops-service/config"
 	"github.com/Parallels/prl-devops-service/constants"
+	"github.com/Parallels/prl-devops-service/security/credentialkey"
 )
 
 const (
@@ -49,7 +50,10 @@ type DatabaseConfig struct {
 	Path        string
 	DSN         string
 	AutoMigrate bool // stored for #421/#424; never read in #418
-	Postgres    PostgresPoolConfig
+	// SecretKey is the decoded ENCRYPTION_PRIVATE_KEY used to seal credentials stored in JSON columns
+	// (host authentication, reverse proxy TLS key). Never logged; empty means credentials are refused.
+	SecretKey string
+	Postgres  PostgresPoolConfig
 }
 
 // DefaultDatabaseConfig is the AD-3 default: SQLite, file-based, AutoMigrate on.
@@ -166,6 +170,7 @@ func FromApplicationConfig() (DatabaseConfig, error) {
 		cfg.Path = p // DB_PATH beats DATABASE_FOLDER-derived default (OQ-420-4)
 	}
 	cfg.DSN = strings.TrimSpace(c.DatabaseDSN())
+	cfg.SecretKey = credentialkey.Key()
 
 	autoMigrate, err := c.DatabaseAutoMigrate()
 	if err != nil {

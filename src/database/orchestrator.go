@@ -245,8 +245,28 @@ func (g *GormDatabase) DeleteOrchestratorHost(ctx basecontext.ApiContext, idOrHo
 }
 
 func orchHostCol(v interface{}) (string, error) {
+	// Sealed JSON types (host authentication) carry their own storage form: credentials are
+	// encrypted there, never through a plain json.Marshal.
+	if stored, ok, err := models.ColumnValue(v); ok || err != nil {
+		if err != nil {
+			return "", err
+		}
+		if str, isStr := stored.(string); isStr {
+			return str, nil
+		}
+	}
 	b, err := json.Marshal(v)
 	return string(b), err
+}
+
+// orchAuthChanged reports whether the credentials differ from what is stored. Update paths write the
+// authentication column only when they do: a health or resource refresh must not re-encrypt (or, on an
+// install that predates sealing, fail to rewrite) credentials it did not touch.
+func orchAuthChanged(in, stored *models.OrchestratorHost) bool {
+	if in.Authentication == nil || stored == nil || stored.Authentication == nil {
+		return in.Authentication != stored.Authentication
+	}
+	return in.Authentication.Diff(*stored.Authentication)
 }
 
 func (g *GormDatabase) UpdateOrchestratorHost(ctx basecontext.ApiContext, host *models.OrchestratorHost) (*models.OrchestratorHost, error) {
@@ -290,11 +310,15 @@ func (g *GormDatabase) UpdateOrchestratorHost(ctx basecontext.ApiContext, host *
 		"is_log_streaming_enabled":     host.IsLogStreamingEnabled,
 		"sql_database_type":            host.SqlDatabaseType,
 	}
-	for col, v := range map[string]interface{}{
-		"authentication": host.Authentication, "resources": host.Resources,
-		"tags": host.Tags, "required_claims": host.RequiredClaims, "required_roles": host.RequiredRoles,
+	cols := map[string]interface{}{
+		"resources": host.Resources,
+		"tags":      host.Tags, "required_claims": host.RequiredClaims, "required_roles": host.RequiredRoles,
 		"enabled_modules": host.EnabledModules, "cache_config": host.CacheConfig, "cache_items": host.CacheItems,
-	} {
+	}
+	if orchAuthChanged(host, found) {
+		cols["authentication"] = host.Authentication
+	}
+	for col, v := range cols {
 		s, err := orchHostCol(v)
 		if err != nil {
 			return nil, mapGormError(err, nil, nil)

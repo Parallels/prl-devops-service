@@ -41,6 +41,10 @@ func RunAutoMigrate(ctx basecontext.ApiContext, gormDB *gorm.DB) error {
 	if gormDB == nil {
 		return ErrDatabaseUnreachable
 	}
+	// AutoMigrate never alters a primary key, so the one table whose key changed is moved first.
+	if err := migrateVMSnapshotsKey(ctx, gormDB); err != nil {
+		return err
+	}
 	if err := gormDB.AutoMigrate(AllGormModels()...); err != nil {
 		return err
 	}

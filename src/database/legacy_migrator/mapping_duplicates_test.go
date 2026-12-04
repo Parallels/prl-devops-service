@@ -119,3 +119,17 @@ func TestDedupeByPKKeepsFirstAndLeavesUnreadableTypesAlone(t *testing.T) {
 	assert.Equal(t, []int{1, 1, 2}, numbers)
 	assert.Empty(t, dropped)
 }
+
+// A composite key keeps rows that share one column and drops only true duplicates.
+func TestDedupeByPK_CompositeKey(t *testing.T) {
+	type snap struct{ ID, HostID, VMID string }
+	rows := []snap{
+		{ID: "s1", HostID: "", VMID: "vm"},
+		{ID: "s1", HostID: "h1", VMID: "vm"}, // same snapshot id under another owner: kept
+		{ID: "s1", HostID: "h1", VMID: "vm"}, // identical key: dropped
+	}
+	out, dropped := dedupeByPK(rows, "host_id,vm_id,id")
+	if len(out) != 2 || len(dropped) != 1 {
+		t.Fatalf("kept %d dropped %d", len(out), len(dropped))
+	}
+}

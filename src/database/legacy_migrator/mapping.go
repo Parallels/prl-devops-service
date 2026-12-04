@@ -47,11 +47,22 @@ func upsertAll[T any](ctx basecontext.ApiContext, name string, tx *gorm.DB, rows
 	}
 
 	res := tx.Omit(clause.Associations). // edges are ONLY the edgeSpecs' business: no implicit M2M full-saves from parent Creates (task 04)
-						Clauses(clause.OnConflict{Columns: []clause.Column{{Name: pk}}, UpdateAll: true}).
+						Clauses(clause.OnConflict{Columns: conflictColumns(pk), UpdateAll: true}).
 						CreateInBatches(&rows, chunk) // AC-2: re-run = same PK ⇒ update, never duplicate
 	// Caveat: RowsAffected ≠ len(rows) on MySQL-family update-in-place;
 	// SQLite/Postgres semantics used here report per-statement affected rows.
 	return res.RowsAffected, res.Error
+}
+
+// conflictColumns turns a primary-key spec into ON CONFLICT columns. A composite key is written as a
+// comma-separated list ("host_id,vm_id,id"), the order of the table's key.
+func conflictColumns(pk string) []clause.Column {
+	parts := strings.Split(pk, ",")
+	cols := make([]clause.Column, 0, len(parts))
+	for _, p := range parts {
+		cols = append(cols, clause.Column{Name: strings.TrimSpace(p)})
+	}
+	return cols
 }
 
 // dedupeByPK collapses rows that would land on the same primary key within one
@@ -100,6 +111,28 @@ func primaryKeyOf[T any](pk string) (func(T) string, bool) {
 		return nil, false
 	}
 
+	if strings.Contains(pk, ",") { // composite key: every column must resolve, the key is their join
+		var idxs [][]int
+		for _, col := range strings.Split(pk, ",") {
+			idx, ok := columnFieldIndex(t, strings.TrimSpace(col))
+			if !ok {
+				return nil, false
+			}
+			idxs = append(idxs, idx)
+		}
+		return func(row T) string {
+			parts := make([]string, 0, len(idxs))
+			for _, idx := range idxs {
+				v := reflect.ValueOf(row)
+				for _, step := range idx {
+					v = v.Field(step)
+				}
+				parts = append(parts, fmt.Sprintf("%v", v.Interface()))
+			}
+			return strings.Join(parts, "\x00")
+		}, true
+	}
+
 	idx, ok := pkFieldIndex(t, pk)
 	if !ok {
 		return nil, false
@@ -135,6 +168,16 @@ func pkFieldIndex(t reflect.Type, pk string) ([]int, bool) {
 		}
 	}
 
+	return nil, false
+}
+
+// columnFieldIndex matches a column name to a struct field (underscores and case ignored: host_id ~ HostID).
+func columnFieldIndex(t reflect.Type, col string) ([]int, bool) {
+	for i := 0; i < t.NumField(); i++ {
+		if strings.EqualFold(collapse(t.Field(i).Name), collapse(col)) {
+			return []int{i}, true
+		}
+	}
 	return nil, false
 }
 
