@@ -109,6 +109,14 @@ values, as described above.
 | TLS_PORT                            | The port that the service will listen on for tls                                                                                                 | 8443                                            |
 | TLS_CERTIFICATE                     | A base64 encoded certificate string                                                                                                              |                                                 |
 | TLS_PRIVATE_KEY                     | A base64 encoded private key string                                                                                                              |                                                 |
+| TLS_CERTIFICATE_SOURCE              | Where the served certificate comes from: `env` (the historical base64 pair above — the default, unchanged behaviour), `file` (PEM paths below), `keychain` (macOS Keychain identity, beta, macOS only). Invalid values fail startup validation. | env |
+| TLS_CERTIFICATE_FILE                | Path to the full-chain PEM certificate when the source is `file`. certbot `fullchain.pem` and Kubernetes `..data` symlink layouts work as-is. See [TLS Certificates](/devops/security/tls-certificates/). |          |
+| TLS_PRIVATE_KEY_FILE                | Path to the private key PEM matching `TLS_CERTIFICATE_FILE`. Must not be group- or world-readable.                                                |                                                 |
+| TLS_CERT_RELOAD_INTERVAL            | Seconds between re-checks of the certificate source; a changed, valid pair is swapped live without a restart. `0` disables polling (a `SIGHUP` or `POST /v1/config/tools/reload` still reloads). | 60 |
+| TLS_KEYCHAIN                        | Keychain file to look the identity up in (absolute or `~` path) when the source is `keychain`. Empty uses the system default search list. macOS only. |                                              |
+| TLS_KEYCHAIN_IDENTITY_LABEL         | Label (certificate Common Name) of the identity to serve. At least one of the three selectors must be set.                                        |                                                 |
+| TLS_KEYCHAIN_IDENTITY_SHA1          | SHA-1 fingerprint of the identity certificate (exact selector).                                                                                   |                                                 |
+| TLS_KEYCHAIN_ISSUER_CN              | Common Name of the issuing certificate; the match must be unique among valid identities.                                                          |                                                 |
 | TLS_DISABLE_VALIDATION              | Disables server certificate verification for outbound HTTP requests and orchestrator host WebSocket probes/connections.                          | false                                           |
 | DISABLE_HTTP_WHEN_TLS               | Specifies whether HTTP should be disabled when TLS is properly configured (HTTPS-only mode). Validates TLS configuration before disabling HTTP   | false                                           |
 | ROOT_PASSWORD                       | The root password to run the service with                                                                                                        |                                                 |
@@ -124,6 +132,71 @@ values, as described above.
 | ENABLE_VAGRANT_PLUGIN               | Specifies whether the service should enable the vagrant plugin                                                                                   | false                                           |
 | VM_FORCE_CACHE_REFRESH              | Specifies whether the service should force cache refresh for virtual machines                                                                    | true                                            |
 | VM_CACHE_REFRESH_INTERVAL_SECONDS   | The interval in seconds that the service will refresh the cache for virtual machines in seconds. Make sure VM_FORCE_CACHE_REFRESH is set to true | 300                                             |
+
+### Live reload and drain
+
+The configuration file (`prldevops_config.yaml` next to the binary, or `--config`) is applied
+without restarting the service: it is polled on an interval, reloaded on `SIGHUP`, and can be
+reloaded on demand by a super-user through `POST /v1/config/tools/reload` (`scope: tls|config|all`,
+optional `dry_run`). Every setting belongs to a reload **tier**:
+
+| Tier | Meaning |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 (hot) | Applied immediately; readers pick the new value on next access, or a subscriber updates the live component. |
+| 2 (soft restart) | Applied by a **soft restart**: the router and the module services are rebuilt and published atomically; the listening sockets are never closed, so connections are not dropped. The reload response lists the restarted modules in `soft_restarted`. |
+| 3 (process restart) | Honestly reported as `needs_process_restart` with a reason; restart the service (or use the drain flow below) to apply. |
+
+A reload is all-or-nothing: invalid YAML, an unparsable value or a failed subscriber aborts the
+whole reload and the previous configuration keeps serving. Responses and logs list keys and tiers
+only — secret values are never echoed.
+
+| Flag | Description | Default Value |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| CONFIG_RELOAD_INTERVAL_SECONDS | Seconds between configuration-file polls. `0` disables the timer (`SIGHUP` and the reload endpoint still work). The poll is rename-safe, so deploy-by-move is picked up. | 5 |
+| DRAIN_TIMEOUT | Seconds a restart waits for running jobs to finish when the node was drained through the drain endpoint (the upgrade flow). `0` disables the wait. | 300 |
+
+A planned restart should go through **drain mode** so the orchestrator and load balancers see an
+orderly exit instead of an outage: `POST /v1/config/tools/drain` (optional
+`{"timeout_seconds":300}`) parks the node — the health probe answers `DRAINING` (still HTTP 200),
+new jobs are refused with 503 and `Retry-After`, running jobs finish — and `POST
+/v1/config/tools/undrain` returns it to service at any time. `SIGTERM` drains the node itself and,
+after an endpoint-driven drain, waits `DRAIN_TIMEOUT` before closing. See
+[TLS Certificates — Upgrade procedure](/devops/security/tls-certificates/#upgrade-procedure) for
+the full binary-replacement sequence.
+
+Per-key reload tiers, as registered by the service (`src/config/reload_registry.go`):
+
+**Tier 1 — hot**
+
+| Group | Keys |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Logging / misc | `LOG_LEVEL`, `ENABLE_CANARY`, `ENABLE_BETA`, `BASE_URL`, `SOURCE`, `DISABLE_URL_VALIDATION`, `URL_WHITELIST`, `ENABLE_INSECURE_KEY_SSH` |
+| TLS observation | `TLS_DISABLE_VALIDATION`, `TLS_CERT_RELOAD_INTERVAL`, `TLS_CERTIFICATE_FILE`, `TLS_PRIVATE_KEY_FILE`, `TLS_KEYCHAIN`, `TLS_KEYCHAIN_IDENTITY_LABEL`, `TLS_KEYCHAIN_IDENTITY_SHA1`, `TLS_KEYCHAIN_ISSUER_CN` |
+| Reload / drain | `CONFIG_RELOAD_INTERVAL_SECONDS`, `DRAIN_TIMEOUT` |
+| Catalog cache | `DISABLE_CATALOG_CACHING`, `CATALOG_CACHE_FOLDER`, `CATALOG_CACHE_KEEP_FREE_DISK_SPACE`, `CATALOG_CACHE_MAX_SIZE`, `CATALOG_CACHE_ALLOW_CACHE_ABOVE_FREE_DISK_SPACE`, `CATALOG_ENABLE_PROVIDER_CREDENTIALS_OBFUSCATION`, `DISABLE_CATALOG_PROVIDER_STREAMING`, `CATALOG_COMPRESS_VM`, `CATALOG_COMPRESS_VM_RATIO` |
+| Host limits | `SYSTEM_RESERVED_CPU`, `SYSTEM_RESERVED_MEMORY`, `SYSTEM_RESERVED_DISK`, `MAX_VMS_PER_HOST`, `MAX_VMS_PER_HOST_MODE` |
+| Plugins | `ENABLE_PACKER_PLUGIN`, `ENABLE_VAGRANT_PLUGIN` |
+| Security policy | `JWT_SIGN_ALGORITHM`, `JWT_HMACS_SECRET`, `JWT_PRIVATE_KEY`, `JWT_DURATION`, `SECURITY_PASSWORD_*` (min/max length, require lowercase/uppercase/number/special), `BRUTE_FORCE_MAX_LOGIN_ATTEMPTS`, `BRUTE_FORCE_LOCKOUT_DURATION`, `BRUTE_FORCE_INCREMENTAL_WAIT` |
+
+**Tier 2 — soft restart** (applied atomically without dropping connections)
+
+| Group | Keys |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Listener | `API_PORT`, `API_PREFIX`, `TLS_ENABLED`, `TLS_PORT`, `TLS_CERTIFICATE`, `TLS_PRIVATE_KEY`, `TLS_CERTIFICATE_SOURCE`, `DISABLE_HTTP_WHEN_TLS`, `ENABLE_CORS`, `CORS_ALLOWED_HEADERS`, `CORS_ALLOWED_METHODS`, `CORS_ALLOWED_ORIGINS` |
+| Modules | `MODE`, `ENABLED_MODULES`, `USE_ORCHESTRATOR_RESOURCES`, `ORCHESTRATOR_PULL_FREQUENCY_SECONDS`, `DISABLE_REVERSE_PROXY`, `REVERSE_PROXY_PORT`, `REVERSE_PROXY_HOST` |
+| Auth / maintenance | `ROOT_PASSWORD`, `DB_AUTO_MIGRATE`, `MIGRATE_DRY_RUN`, `SYSTEM_AUTO_RECOVER_DATABASE` |
+| JSON-store cadence (legacy engine) | `DATABASE_NUMBER_BACKUP_FILES`, `DATABASE_BACKUP_INTERVAL`, `DATABASE_SAVE_INTERVAL` |
+| VM cache | `DISABLE_VM_CACHE_REFRESH`, `VM_CACHE_REFRESH_INTERVAL_SECONDS`, `ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS` |
+
+**Tier 3 — process restart** (reported as `needs_process_restart`)
+
+| Group | Keys |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Database | `DATABASE_FOLDER`, `DB_TYPE`, `DB_PATH`, `DB_DSN`, `ENCRYPTION_SECURITY_KEY` |
+| Log files | `LOG_TO_FILE`, `PRL_DEVOPS_LOG_TO_FILE`, `LOG_FILE_PATH`, `PRL_DEVOPS_LOG_FILE_PATH` |
+| Identity / tokens | `CURRENT_USER`, `HMAC_SECRET`, `TOKEN_DURATION_MINUTES`, `VIRTUAL_MACHINES_FOLDER` |
+
+---
 
 ### Json Web Tokens
 

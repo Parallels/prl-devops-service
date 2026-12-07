@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
@@ -90,10 +92,43 @@ type Config struct {
 	mode                string
 	command             string
 	includeOwnResources bool
-	fileFormat          string
-	filename            string
-	isLoaded            bool
-	config              ConfigFile
+	// fileFormat/filename/isLoaded describe the last successful Load and are
+	// guarded by loadMu (only the reload path writes them, at a 5 s cadence
+	// or on explicit trigger).
+	fileFormat string
+	filename   string
+	isLoaded   bool
+	// config is the live snapshot: readers (GetKey and friends) hit the
+	// atomic pointer lock-free, writers parse+validate a fresh ConfigFile
+	// and publish it in one swap (task 05: live config reload without a
+	// half-applied state).
+	config atomic.Pointer[ConfigFile]
+	// loadMu serialises writers: Load, Refresh, SetKey, reload, Save.
+	loadMu sync.Mutex
+}
+
+// current returns the live snapshot; never nil once New has run.
+func (c *Config) current() *ConfigFile {
+	if snapshot := c.config.Load(); snapshot != nil {
+		return snapshot
+	}
+
+	return &ConfigFile{}
+}
+
+// copyOf returns an independently mutable copy (the Environment map is the
+// only reference field readers touch; the copy-on-write discipline keeps the
+// published snapshot immutable for lock-free readers).
+func (f *ConfigFile) copy() *ConfigFile {
+	clone := *f
+	if f.Environment != nil {
+		clone.Environment = make(map[string]string, len(f.Environment)+1)
+		for k, v := range f.Environment {
+			clone.Environment[k] = v
+		}
+	}
+
+	return &clone
 }
 
 func New(ctx basecontext.ApiContext) *Config {
@@ -102,8 +137,8 @@ func New(ctx basecontext.ApiContext) *Config {
 		ctx:        ctx,
 		fileFormat: "yaml",
 		filename:   "prldevops_config",
-		config:     ConfigFile{},
 	}
+	globalConfig.config.Store(&ConfigFile{})
 
 	helpers.SetSettingResolver(globalConfig.GetKey)
 	helpers.SetLocalSettingResolver(globalConfig.GetLocalKey)
@@ -121,6 +156,9 @@ func Get() *Config {
 }
 
 func (c *Config) Load() bool {
+	c.loadMu.Lock()
+	defer c.loadMu.Unlock()
+
 	if c.isLoaded {
 		return true
 	}
@@ -157,8 +195,9 @@ func (c *Config) Load() bool {
 		return false
 	}
 
+	var file ConfigFile
 	if strings.HasSuffix(fileName, ".json") {
-		err = json.Unmarshal(content, &c.config)
+		err = json.Unmarshal(content, &file)
 		if err != nil {
 			c.ctx.LogErrorf("Error reading configuration file: %s", err.Error())
 			c.isLoaded = false
@@ -166,7 +205,7 @@ func (c *Config) Load() bool {
 		}
 		c.fileFormat = "json"
 	} else {
-		err = yaml.Unmarshal(content, &c.config)
+		err = yaml.Unmarshal(content, &file)
 		if err != nil {
 			c.ctx.LogErrorf("Error reading configuration file: %s", err.Error())
 			c.isLoaded = false
@@ -175,6 +214,11 @@ func (c *Config) Load() bool {
 		c.fileFormat = "yaml"
 	}
 
+	if file.Environment == nil {
+		file.Environment = make(map[string]string)
+	}
+
+	c.config.Store(&file)
 	c.LogLevel(false)
 	c.filename = fileName
 	c.isLoaded = true
@@ -182,26 +226,31 @@ func (c *Config) Load() bool {
 }
 
 func (c *Config) Save() bool {
-	var content []byte
+	c.loadMu.Lock()
+	fileFormat := c.fileFormat
+	filename := strings.TrimSuffix(c.filename, filepath.Ext(c.filename))
+	content := *c.current()
+	c.loadMu.Unlock()
+
+	var out []byte
 	var err error
 
-	switch c.fileFormat {
+	switch fileFormat {
 	case "json":
-		content, err = json.Marshal(c.config)
+		out, err = json.Marshal(content)
 		if err != nil {
 			c.ctx.LogErrorf("Error saving configuration file: %s", err.Error())
 			return false
 		}
 	case "yaml":
-		content, err = yaml.Marshal(c.config)
+		out, err = yaml.Marshal(content)
 		if err != nil {
 			c.ctx.LogErrorf("Error saving configuration file: %s", err.Error())
 			return false
 		}
 	}
 
-	filename := strings.TrimSuffix(c.filename, filepath.Ext(c.filename))
-	err = helper.WriteToFile(string(content), fmt.Sprintf("%s.%s", filename, c.fileFormat))
+	err = helper.WriteToFile(string(out), fmt.Sprintf("%s.%s", filename, fileFormat))
 	if err != nil {
 		c.ctx.LogErrorf("Error saving configuration file: %s", err.Error())
 		return false
@@ -211,12 +260,20 @@ func (c *Config) Save() bool {
 }
 
 func (c *Config) Refresh() bool {
+	c.loadMu.Lock()
 	c.isLoaded = false
+	c.loadMu.Unlock()
+
 	return c.Load()
 }
 
 func (c *Config) CleanReverseProxyDataFromConfig() error {
-	c.config.ReverseProxy = nil
+	c.loadMu.Lock()
+	defer c.loadMu.Unlock()
+
+	updated := c.current().copy()
+	updated.ReverseProxy = nil
+	c.config.Store(updated)
 	return nil
 }
 
@@ -299,7 +356,7 @@ func (c *Config) OrchestratorVmRefetchInterval() time.Duration {
 
 func (c *Config) GetKey(key string) string {
 	value := ""
-	for k, v := range c.config.Environment {
+	for k, v := range c.current().Environment {
 		if strings.EqualFold(k, key) {
 			value = v
 			break
@@ -342,7 +399,7 @@ func (c *Config) GetLocalKey(key string) string {
 // (case-insensitive), exposing the lowest GetKey layer for source display
 // by the settings service. CLI flags are folded into the same layer.
 func (c *Config) ConfigFileValue(key string) (string, bool) {
-	for k, v := range c.config.Environment {
+	for k, v := range c.current().Environment {
 		if strings.EqualFold(k, key) {
 			return v, true
 		}
@@ -382,10 +439,15 @@ func (c *Config) GetBoolKey(key string) bool {
 }
 
 func (c *Config) SetKey(key string, value string) {
-	if c.config.Environment == nil {
-		c.config.Environment = make(map[string]string)
+	c.loadMu.Lock()
+	defer c.loadMu.Unlock()
+
+	updated := c.current().copy()
+	if updated.Environment == nil {
+		updated.Environment = make(map[string]string)
 	}
-	c.config.Environment[strings.ToLower(key)] = value
+	updated.Environment[strings.ToLower(key)] = value
+	c.config.Store(updated)
 }
 
 func (c *Config) SetIntKey(key string, value int) {
@@ -397,20 +459,28 @@ func (c *Config) SetBoolKey(key string, value bool) {
 }
 
 func (c *Config) GetConfig() *ConfigFile {
-	return &c.config
+	return c.current()
 }
 
 func (c *Config) GetFilename() string {
+	c.loadMu.Lock()
+	defer c.loadMu.Unlock()
 	return c.filename
 }
 
 func (c *Config) GetConfigContent() ([]byte, error) {
-	switch c.fileFormat {
+	c.loadMu.Lock()
+	fileFormat := c.fileFormat
+	c.loadMu.Unlock()
+
+	content := *c.current()
+
+	switch fileFormat {
 	case "json":
-		return json.Marshal(c.config)
+		return json.Marshal(content)
 	case "yaml":
-		return yaml.Marshal(c.config)
+		return yaml.Marshal(content)
 	default:
-		return yaml.Marshal(c.config)
+		return yaml.Marshal(content)
 	}
 }

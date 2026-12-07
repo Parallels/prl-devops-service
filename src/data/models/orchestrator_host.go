@@ -107,6 +107,15 @@ func (o *OrchestratorHost) SetHealthy() {
 	o.LastUnhealthyErrorMessage = ""
 }
 
+// SetDraining parks the host without the unhealthy bookkeeping: a drained
+// host is reachable and finishing its jobs (task 07), not an incident, and
+// its mirrored VM state must survive the upgrade untouched.
+func (o *OrchestratorHost) SetDraining() {
+	o.State = "draining"
+	o.LastUnhealthy = ""
+	o.LastUnhealthyErrorMessage = ""
+}
+
 func (o *OrchestratorHost) Diff(source OrchestratorHost) bool {
 	if o.Host != source.Host {
 		return true

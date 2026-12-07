@@ -135,6 +135,14 @@ func (s *BruteForceGuard) IsBlocked(userId string) bool {
 	return user.Blocked
 }
 
+// ReloadFromEnvironment re-reads the BRUTE_FORCE_* settings (task 05
+// subscriber). Removing a key returns its default, matching the
+// password/jwt reload semantics.
+func (s *BruteForceGuard) ReloadFromEnvironment() {
+	s.options = NewDefaultOptions()
+	s.processEnvironmentVariables()
+}
+
 func (s *BruteForceGuard) processEnvironmentVariables() {
 	cfg := config.Get()
 	if cfg.GetKey(constants.BRUTE_FORCE_MAX_LOGIN_ATTEMPTS_ENV_VAR) != "" {

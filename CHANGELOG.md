@@ -56,6 +56,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - test: **`qa/sql-backends` runs the assembled service against SQLite and PostgreSQL and diffs the outcomes**:
   authentication and lockout, RBAC, API keys, encryption at rest with a plaintext scan of the databases and
   logs, settings, hosts, VM updates, concurrency, restarts and wrong-key behaviour. See its `qa-runbook.md`.
+- feat: **TLS certificates now hot-reload**, so renewing a certificate no longer needs a service
+  restart. `TLS_CERTIFICATE_SOURCE` selects where the served certificate comes from — `env`
+  (the historical base64 `TLS_CERTIFICATE`/`TLS_PRIVATE_KEY`, the default, byte-for-byte unchanged
+  behaviour), or `file` (`TLS_CERTIFICATE_FILE`/`TLS_PRIVATE_KEY_FILE` name full-chain PEMs, and
+  certbot `live/` or Kubernetes `..data` symlinks work as-is) — and an atomic holder backs
+  `tls.Config.GetCertificate`, so a swap never blocks or half-publishes a handshake. A stat+SHA-256
+  poll of the pair every `TLS_CERT_RELOAD_INTERVAL` seconds (default 60), a `SIGHUP`, or a
+  super-user `POST /v1/config/tools/reload` (with optional `dry_run`) all trigger it; a candidate
+  must validate against what is being served (private key matches the leaf, chain parses, inside
+  the validity window, not older than the current one), so the window where certbot writes cert
+  and key apart — or any corrupt/expired candidate — keeps the working certificate serving and
+  only reaches the error log when the same failure repeats. Expiry warns at 30, 14, 7 and 1 days
+  remaining, once per threshold. `GET /v1/config/tls` (super-user) reports source, subject,
+  issuer, serial, validity and the last reload error — never key material.
+- feat: **TLS certificates can now be served straight from the macOS Keychain** (beta, macOS
+  builds). `TLS_CERTIFICATE_SOURCE=keychain` with `TLS_KEYCHAIN` (`system` or a path) and at least
+  one identity filter — `TLS_KEYCHAIN_IDENTITY_LABEL` (CN), `TLS_KEYCHAIN_IDENTITY_SHA1` or
+  `TLS_KEYCHAIN_ISSUER_CN` — resolves the served identity without the private key ever leaving the
+  Keychain: handshakes sign through `SecKeyCreateSignature`, wrapped in a fail-fast timeout so a
+  missing consent grant is a logged error, never a hung connection or a dialog (the service never
+  handles a keychain password). Identities are re-listed on every reload, so a renewal imported
+  under the same CN is picked up automatically. `prldevops tls inspect` lists identities and
+  test-signs the filtered one — the non-interactive way to prove the silent-signing ACL (`-T` /
+  team-ID partition list) before enabling the source. `prldevops tls trust` re-grants silent
+  signing after an upgrade replaced the binary (safe to re-run, never handles a keychain
+  password); when signing breaks the reload keeps the previous certificate serving and
+  `GET /v1/config/tls` reports "binary no longer trusted for this key; run
+  'prldevops tls trust'". Builds without `CGO_ENABLED=1` on darwin, and every non-macOS platform,
+  fail loudly at startup validation instead of silently falling back.
+- fix: **the macOS Keychain TLS source builds against the macOS 27 SDK and names the fix when the key prompt is dismissed.**
+  The cgo layer no longer includes `LocalAuthentication.h` in plain C (the build failed on the new SDK), no longer
+  compares Core Foundation references to `nil`, and sets the `LAContext` property `interactionNotAllowed` correctly (it
+  called a selector that does not exist and aborted the process). A sign refused with `-128` — the consent dialog
+  dismissed or denied — now reports "binary not trusted for this key; run 'prldevops tls trust'" like `-25308` does,
+  instead of a bare `CSSM Exception`.
+- fix: `POST /v1/config/tools/reload` accepts a request body of at most 4 KiB.
+- test: **`qa/tls-keychain-live-reload` builds and signs the current checkout and runs the TLS/Keychain/live-reload
+  scenarios.** `run.sh` covers Q1-Q3, Q6, Q9 and Q10; `manual.sh` guides the rest (the root LaunchDaemon against the System
+  keychain, untrusted binary, renewal, upgrade, sleep/reboot, drain on an orchestrator, the customer canary), pausing
+  where a person must look and recording a verdict. Handshake checks require a completed handshake, because the server
+  sends its certificate before it signs.
+- feat: **configuration changes can now be applied live**, without dropping the service. The
+  configuration file is polled every `CONFIG_RELOAD_INTERVAL_SECONDS` (default 5, `0` disables
+  the timer; the poll is rename-safe, so deploy-by-move works), a `SIGHUP` or a super-user
+  `POST /v1/config/tools/reload` (`scope: tls|config|all`, optional `dry_run`) trigger the same
+  path. Every known setting carries a tier: tier 1 applies immediately (hot readers or a
+  subscriber — e.g. `LOG_LEVEL`, the JWT/password-policy/brute-force options, the certificate
+  reload interval), tier 2 lands via a **soft restart** that rebuilds the router and module
+  services and publishes them atomically (`API_PORT`, `API_PREFIX`, CORS, the module set, TLS
+  enablement, ports — the response lists the restarted modules in `soft_restarted`), tier 3 is
+  honestly reported as `needs_process_restart` with the reason (database
+  paths, log file handles, node identity). The soft restart never closes the listening sockets:
+  new ports are bound before old ones are drained and in-flight requests keep running, so a
+  reload under continuous traffic drops no connection. A candidate is vetted before anything changes: invalid
+  YAML, an unparsable value or a failed subscriber aborts the whole reload and the previous
+  configuration keeps serving. The response and the logs list keys and tiers only — secret values
+  from the diff are never echoed. Settings whose tier made the restart obsolete
+  (`LOG_LEVEL`, `ENABLE_CANARY`, `ENABLE_BETA`, placement and catalog-local keys) lost their
+  `RequiresRestart` flag in the settings console catalog.
+- feat: **a node can now be drained before it is replaced**, so a service upgrade is a planned
+  event instead of a health-check incident. Super-user `POST /v1/config/tools/drain` (optional
+  `{"timeout_seconds":300}`) parks the node: the health probe answers `DRAINING` (still HTTP 200,
+  so the node is never flushed as unhealthy — the orchestrator keeps its last known VM state and
+  simply stops selecting the host), new jobs and long operations are refused with 503 and a
+  `Retry-After`, the stale-job watcher pauses, and running jobs keep working. `POST
+  /v1/config/tools/undrain` returns the node to `active` at any time. On `SIGTERM` the node enters
+  drain itself and, when the drain was started through the endpoint — the documented upgrade flow:
+  drain, wait, replace the binary, restart — gives running jobs up to `DRAIN_TIMEOUT` seconds
+  (default 300, `0` disables the wait) to finish before the servers close. Jobs left mid-flight at
+  a drained stop are recovered at startup with an "Interrupted by drain" note in the job history,
+  distinct from a crash.
 - feat: **a catalog node and an orchestrator node now come up together on a laptop**, so the features that
   only exist between nodes — placement deciding which host gets a VM, a host pulling a machine pack from a
   peer — can be exercised without a deployment and without somebody's object storage.

@@ -11,6 +11,7 @@ import (
 	"github.com/Parallels/prl-devops-service/constants"
 	datainterfaces "github.com/Parallels/prl-devops-service/data/interfaces"
 	"github.com/Parallels/prl-devops-service/data/models"
+	"github.com/Parallels/prl-devops-service/drain"
 	"github.com/Parallels/prl-devops-service/jobs"
 	"github.com/Parallels/prl-devops-service/mappers"
 	apimodels "github.com/Parallels/prl-devops-service/models"
@@ -36,6 +37,10 @@ type OrchestratorService struct {
 	cancel              context.CancelFunc
 	db                  datainterfaces.DatabaseService
 	hwQueue             *hardwareUpdateQueue
+	// stateMu/running make Start/Stop idempotent (task 06: the soft
+	// restart starts and stops module services on membership changes).
+	stateMu sync.Mutex
+	running bool
 }
 
 func NewOrchestratorService(ctx basecontext.ApiContext) *OrchestratorService {
@@ -64,6 +69,14 @@ func NewOrchestratorService(ctx basecontext.ApiContext) *OrchestratorService {
 }
 
 func (s *OrchestratorService) Start(waitForInit bool) {
+	s.stateMu.Lock()
+	if s.running {
+		s.stateMu.Unlock()
+		return
+	}
+	s.running = true
+	s.stateMu.Unlock()
+
 	ts := telemetry.Get()
 	ts.TrackEvent(telemetry.NewTelemetryItem(s.ctx, telemetry.EventStartOrchestrator, nil, nil))
 	s.syncContext, s.cancel = context.WithCancel(context.Background())
@@ -240,6 +253,14 @@ func (s *OrchestratorService) runFullRefreshLoop() {
 }
 
 func (s *OrchestratorService) Stop() {
+	s.stateMu.Lock()
+	if !s.running {
+		s.stateMu.Unlock()
+		return
+	}
+	s.running = false
+	s.stateMu.Unlock()
+
 	s.ctx.LogInfof("[Orchestrator] Stopping Orchestrator Background Service")
 	sp := serviceprovider.Get()
 	if sp != nil {
@@ -339,6 +360,25 @@ func (s *OrchestratorService) processHost(host models.OrchestratorHost, forceRef
 	host.HealthCheck = &apimodels.ApiHealthCheck{}
 	healthCheck, err := s.GetHostSystemHealthCheck(&host)
 	if err != nil {
+		// Task 07: a drained host still answers the probe with 200 DRAINING
+		// even once its heavier endpoints are shutting down. That is a
+		// planned exit, not an incident — park it as draining, keep the last
+		// known VM state, and let host selection simply skip it.
+		if probe, probeErr := s.GetHostHealthProbeCheck(&host); probeErr == nil && probe.Status == drain.ProbeDraining {
+			s.ctx.LogInfof("[Orchestrator] Host %s is draining; keeping last known state", host.Host)
+			host.HealthCheck = nil
+			host.SetDraining()
+			_ = s.persistHost(&host)
+			if emitter := serviceprovider.GetEventEmitter(); emitter != nil && emitter.IsRunning() {
+				msg := apimodels.NewEventMessage(constants.EventTypeOrchestrator, "HOST_HEALTH_UPDATE", apimodels.HostHealthUpdate{
+					HostID: host.ID,
+					State:  host.State,
+				})
+				go func() { _ = emitter.Broadcast(msg) }()
+			}
+			return
+		}
+
 		s.ctx.LogErrorf("[Orchestrator] Error getting health check for host %s: %v", host.Host, err.Error())
 		host.SetUnhealthy(err.Error())
 		_ = s.persistHost(&host)
@@ -352,7 +392,14 @@ func (s *OrchestratorService) processHost(host models.OrchestratorHost, forceRef
 		return
 	}
 
-	host.SetHealthy()
+	// A drained host still answers its endpoints until SIGTERM, so the
+	// system check passing must not resurrect it into the admission pool:
+	// the probe decides whether the host is healthy or parked (task 07).
+	if probe, probeErr := s.GetHostHealthProbeCheck(&host); probeErr == nil && probe.Status == drain.ProbeDraining {
+		host.SetDraining()
+	} else {
+		host.SetHealthy()
+	}
 	host.HealthCheck = healthCheck
 
 	if websocketPingFailed {

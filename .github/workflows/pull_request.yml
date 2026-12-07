@@ -149,3 +149,26 @@ jobs:
         env:
           POSTGRES_TEST_DSN: postgres://postgres:${{ secrets.CI_POSTGRES_PASSWORD || 'ci-ephemeral' }}@localhost:5432/prl_test?sslmode=disable
         run: go test -tags integration -count=1 ./database/...
+  test-macos-security:
+    name: macOS Keychain security tests
+    runs-on: macos-latest
+    needs: []                      # parallel with the unit and Postgres legs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Go
+        uses: actions/setup-go@v4
+        with:
+          go-version-file: ${{ github.workspace }}/src/go.mod
+          cache: true
+          cache-dependency-path: ${{ github.workspace }}/src/go.sum
+      # The cgo Keychain code never compiles on the Ubuntu matrix (CGO_ENABLED=0
+      # stub path), so this leg is its only pre-merge gate. The Keychain tests
+      # create a throwaway keychain (security create-keychain, as the release
+      # workflow does) with a generated non-extractable identity and skip
+      # cleanly where the Keychain APIs are unreachable.
+      - name: Vet security packages (cgo)
+        working-directory: ${{ github.workspace }}/src
+        run: CGO_ENABLED=1 go vet ./security/...
+      - name: TLS provider tests (cgo, throwaway keychain)
+        working-directory: ${{ github.workspace }}/src
+        run: CGO_ENABLED=1 go test -count=1 ./security/tlsprovider/...

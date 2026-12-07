@@ -71,6 +71,8 @@ func Process() {
 		processInitOrchestratorClient(ctx, command)
 	case constants.REGISTER_WITH_ORCHESTRATOR_COMMAND:
 		processRegisterWithOrchestrator(ctx, command)
+	case constants.TLS_COMMAND:
+		processTls(ctx, command)
 	default:
 		if helper.GetFlagSwitch("help", false) {
 			processHelp("")

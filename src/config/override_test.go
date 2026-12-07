@@ -10,13 +10,14 @@ import (
 // (same package: internals are reachable without touching global state
 // beyond what New would touch anyway — globalConfig is left untouched).
 func newTestConfig(env map[string]string) *Config {
-	return &Config{
+	cfg := &Config{
 		mode:       "api",
 		ctx:        basecontext.NewBaseContext(),
 		fileFormat: "yaml",
 		filename:   "prldevops_config",
-		config:     ConfigFile{Environment: env},
 	}
+	cfg.config.Store(&ConfigFile{Environment: env})
+	return cfg
 }
 
 func TestGetKey_PrecedenceMatrixWithOverrideResolver(t *testing.T) {

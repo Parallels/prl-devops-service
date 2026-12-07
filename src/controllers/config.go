@@ -51,6 +51,9 @@ func registerConfigHandlers(ctx basecontext.ApiContext, version string) {
 		WithHandler(RestartApiHandler()).
 		Register()
 
+	registerConfigTlsHandlers(ctx, version)
+	registerConfigDrainHandlers(ctx, version)
+
 	if provider.IsParallelsDesktopAvailable() {
 		restapi.NewController().
 			WithMethod(restapi.GET).

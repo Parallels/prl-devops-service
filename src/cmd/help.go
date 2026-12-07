@@ -23,6 +23,8 @@ func processHelp(command string) {
 		processGenerateSecurityKeyHelp()
 	case constants.REVERSE_PROXY_COMMAND:
 		processReverseProxyHelp()
+	case constants.TLS_COMMAND:
+		processTlsHelp()
 	case constants.INSTALL_SERVICE_COMMAND:
 		processInstallHelp()
 	case constants.START_COMMAND,
@@ -53,6 +55,7 @@ func processDefaultHelp() {
 	fmt.Printf("  %s\t\t Uninstalls the API Service\n", constants.UNINSTALL_SERVICE_COMMAND)
 	fmt.Printf("  %s\t Updates the Root Password\n", constants.UPDATE_ROOT_PASSWORD_COMMAND)
 	fmt.Printf("  %s\t\t\t Tests the Remote providers\n", constants.TEST_COMMAND)
+	fmt.Printf("  %s\t\t Inspects the macOS Keychain TLS source (beta)\n", constants.TLS_COMMAND)
 	fmt.Printf("  %s\t\t Prints the Version\n", constants.VERSION_COMMAND)
 	fmt.Printf("  %s\t\t\t Prints this help\n", constants.HELP_COMMAND)
 }

@@ -54,3 +54,4 @@ developer/config/keys/
 !developer/config/postgres-initdb/*.sql
 developer/pdfile/*.pdfile
 catalog/
+spike/

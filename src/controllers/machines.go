@@ -1262,6 +1262,9 @@ func CreateVirtualMachineHandler() restapi.ControllerHandler {
 
 				job, err := jobManager.CreateOrchestratorJob(callerID, "orchestrator", "create", "Initializing catalog machine creation (orchestrator)", orchestratorJobID)
 				if err != nil {
+					if ReturnDrainingError(ctx, w, err) {
+						return
+					}
 					ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 					return
 				}
@@ -1290,6 +1293,9 @@ func CreateVirtualMachineHandler() restapi.ControllerHandler {
 
 			job, err := jobManager.CreateNewJob(callerID, "machines", "create", "Initializing catalog machine creation")
 			if err != nil {
+				if ReturnDrainingError(ctx, w, err) {
+					return
+				}
 				ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 				return
 			}
@@ -1432,6 +1438,9 @@ func AsyncCreateVirtualMachineHandler() restapi.ControllerHandler {
 
 		job, err := jobManager.CreateNewJob(callerID, "machines", "create", "Initializing catalog machine creation")
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}
