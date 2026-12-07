@@ -22,6 +22,8 @@
   items:
     - name: Hardening Security
       link: /docs/devops/security/hardening-security/
+    - name: TLS Certificates
+      link: /docs/devops/security/tls-certificates/
 - label: RestAPI
   items:
     - name: Overview

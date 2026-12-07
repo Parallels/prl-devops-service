@@ -337,10 +337,13 @@ func (l *HttpListener) tlsServerConfig() *tls.Config {
 		return nil
 	}
 
+	// Server side only (assigned to http.Server.TLSConfig). InsecureSkipVerify is a client-side
+	// option that crypto/tls ignores on a server, and no ClientAuth is requested, so no peer
+	// verification happens either way; it used to be set here and only triggered CodeQL's
+	// go/disabled-certificate-check.
 	return &tls.Config{
-		GetCertificate:     l.certHolder.GetCertificate,
-		MinVersion:         tls.VersionTLS12,
-		InsecureSkipVerify: true, //nolint:gosec // historical posture, kept byte-for-byte (task 02 decision)
+		GetCertificate: l.certHolder.GetCertificate,
+		MinVersion:     tls.VersionTLS12,
 	}
 }
 

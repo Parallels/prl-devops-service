@@ -55,6 +55,12 @@ a candidate must validate as a pair (key matches the leaf, chain parses, inside 
 window, not older than what is being served) before anything is swapped, and a rejected candidate
 keeps the current certificate serving.
 
+**Going back to an older certificate is refused on purpose.** A candidate whose *not before* date
+is older than the certificate being served is rejected (rollback protection), and the reason shows
+up in `last_reload_error` of `GET /v1/config/tls`. If a bad renewal went live and you need the
+previous certificate back, issue a new certificate (a re-issue has a newer *not before*) or, as a last
+resort, restart the service with the old files in place.
+
 ## File source: Kubernetes / cert-manager
 
 Mount the certificate secret as a directory; the `..data` symlink swap cert-manager performs is
@@ -134,6 +140,29 @@ SHA1        SUBJECT                      ISSUER                       NOT AFTER 
 selectors can be picked without guessing; `prldevops tls trust` grants the current binary signing
 permission for the configured identity.
 
+### When signing is refused
+
+If the service binary is not trusted for the key, the certificate is still listed but the key
+refuses to sign, so TLS handshakes fail while the HTTP API keeps answering. What you see depends on
+who runs the service:
+
+| Situation | What happens | Log / status text |
+| --- | --- | --- |
+| Headless daemon (LaunchDaemon), binary not in the key's ACL | Signing is refused at once, never a dialog | "binary no longer trusted for this key; run 'prldevops tls trust'" (OSStatus -25308) |
+| Logged-in session, binary not in the ACL | macOS may show a key-access dialog. Dismissing or denying it fails the handshake at once | "access to the key was denied or its consent dialog was dismissed … run 'prldevops tls trust'" (OSStatus -128) |
+| The dialog is left unanswered | The service gives up after 10 s so connections never hang, and later handshakes fail fast | "keychain signing did not respond within 10s … run 'prldevops tls trust'" |
+
+After fixing access, **restart the service** if a signing attempt had already timed out: a timed-out
+signer keeps failing fast until the process restarts.
+
+`prldevops tls trust` re-grants access with `set-key-partition-list` and an **empty** keychain
+password, which the System keychain accepts. It never asks for or stores a password. A keychain that
+has a password (for example a login keychain) refuses it with *"The user name or passphrase you
+entered is not correct"*; use one of the other routes the command prints: re-import the identity
+with `-T /path/to/prldevops` (needs the `.p12`), or have MDM own the key's ACL (Jamf/SCEP). Note that
+the partition list is applied to every signing key in that keychain, not only the TLS identity, so
+on a shared keychain prefer the re-import route.
+
 ## Observing what is served
 
 `GET /v1/config/tls` (super-user) returns the non-secret description of the live serving
@@ -144,7 +173,8 @@ at 30, 14, 7 and 1 days remaining, once per threshold.
 `POST /v1/config/tools/reload` (super-user) forces the same re-check immediately:
 `{"scope":"tls"}` (default), `{"scope":"config"}` or `{"scope":"all"}`, optionally with
 `"dry_run":true` to validate a candidate without swapping anything. A failed reload answers with
-the reason in `errors` and keeps serving what it was serving.
+the reason in `errors` and keeps serving what it was serving. The request body is limited to
+4 KiB.
 
 ## Upgrade procedure
 
@@ -183,6 +213,9 @@ stop, package upgrade script, `systemctl stop`) behaves exactly as before — no
 
 The full QA runbook for this feature (canary checklist included) lives in the repository at
 [`qa/tls-keychain-live-reload/qa-runbook.md`](https://github.com/Parallels/prl-devops-service/tree/main/qa/tls-keychain-live-reload/qa-runbook.md).
+`run.sh` there builds and signs the current checkout and runs the automated scenarios; `manual.sh`
+walks the ones that need a person (System keychain daemon, untrusted binary, upgrade, sleep/reboot,
+the customer canary).
 
 ## Status
 
