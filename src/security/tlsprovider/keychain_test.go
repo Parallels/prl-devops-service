@@ -28,6 +28,12 @@ func TestMapKeychainError(t *testing.T) {
 			is:       ErrKeychainLocked,
 		},
 		{
+			name:     "user canceled at sign time names the fix",
+			status:   -128,
+			contains: "prldevops tls trust",
+			is:       ErrKeychainLocked,
+		},
+		{
 			name:     "auth failed",
 			status:   -25293,
 			contains: "authentication to the keychain failed",

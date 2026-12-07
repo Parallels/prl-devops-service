@@ -36,6 +36,7 @@ var (
 )
 
 const (
+	osStatusUserCanceled          = -128 // consent dialog dismissed / access denied at sign time
 	osStatusInteractionNotAllowed = -25308
 	osStatusAuthFailed            = -25293
 	osStatusItemNotFound          = -25300
@@ -59,6 +60,11 @@ func mapKeychainError(osStatus int, detail string) error {
 		// code signature (OSStatus -25308, experiments row 13).
 		return fmt.Errorf("%s: binary no longer trusted for this key; run 'prldevops tls trust' (%w) — check the -T trusted apps and the team-ID partition list (OSStatus %d)",
 			base, ErrKeychainLocked, osStatus)
+	case osStatusUserCanceled:
+		// A macOS consent dialog was shown for the key (the binary is not in its ACL) and was
+		// dismissed or denied. Same fix as -25308, so say so instead of surfacing "CSSM Exception".
+		return fmt.Errorf("%s: access to the key was denied or its consent dialog was dismissed: binary not trusted for this key; run 'prldevops tls trust' (%w) — check the -T trusted apps and the team-ID partition list (OSStatus %d)",
+			base, ErrKeychainLocked, osStatus)
 	case osStatusAuthFailed:
 		return fmt.Errorf("%s: %w — authentication to the keychain failed (OSStatus %d)",
 			base, ErrKeychainLocked, osStatus)
@@ -71,6 +77,17 @@ func mapKeychainError(osStatus int, detail string) error {
 	default:
 		return fmt.Errorf("%s: OSStatus %d", base, osStatus)
 	}
+}
+
+// signStatusError maps the OSStatus values a failed SecKeyCreateSignature can return when the
+// binary is not trusted for the key to the admin-readable error naming the fix; nil for any
+// other status (the caller keeps the raw message).
+func signStatusError(osStatus int) error {
+	switch osStatus {
+	case osStatusUserCanceled, osStatusInteractionNotAllowed, osStatusAuthFailed:
+		return mapKeychainError(osStatus, "keychain signing failed")
+	}
+	return nil
 }
 
 // defaultKeychainSignTimeout bounds a SecKeyCreateSignature call. S1 proved

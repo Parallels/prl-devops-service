@@ -7,7 +7,7 @@
 #   RUN_SLOW=1  ... run.sh Q6                         # idle relock (330 s sleep)
 #
 # Exit 0 = no FAIL, 1 = at least one FAIL, 2 = setup failed.
-# Results table: $QA_RESULTS_FILE (default $QA_TMP/results.md).
+# Results table: printed at the end of the run (set QA_RESULTS_FILE to also save it).
 #
 # Q4, Q5, Q7, Q8, Q11, Q12 and the orchestrator/launchd half of Q10 are HUMAN
 # scenarios (sudo, LaunchDaemons, sleep/wake, the customer canary): this script
@@ -33,14 +33,15 @@ list_cases() {
 
 gate() {
   [ "$(uname)" = Darwin ] || { log "macOS only"; exit 2; }
-  [ -x "$BIN" ] || { log "build the signed binary first (runbook: Build and sign), BIN=$BIN"; exit 2; }
-  codesign -dv "$BIN" 2>&1 | grep -q "TeamIdentifier=$TEAM" \
-    || log "WARNING: $BIN is not signed with team $TEAM — ACL-dependent expectations (Q3) may not reflect production behaviour"
-  for c in curl "$O" /usr/bin/security; do command -v "$c" >/dev/null || { log "missing $c"; exit 2; }; done
+  for c in curl "$O" /usr/bin/security codesign; do command -v "$c" >/dev/null || { log "missing $c"; exit 2; }; done
   lsof -nP -iTCP:"$QA_PORT" -sTCP:LISTEN >/dev/null 2>&1 && { log "port $QA_PORT busy"; exit 2; }
   lsof -nP -iTCP:"$QA_API_PORT" -sTCP:LISTEN >/dev/null 2>&1 && { log "port $QA_API_PORT busy"; exit 2; }
+  # Build + sign the current checkout (QA_SKIP_BUILD=1 to reuse an existing $BIN).
+  qa_build || { log "build/sign failed"; exit 2; }
+  codesign -dv "$BIN" 2>&1 | grep -q "TeamIdentifier=$TEAM" \
+    || log "WARNING: $BIN is not signed with team $TEAM — ACL-dependent expectations (Q3) may not reflect production behaviour"
   qa_setup || { log "qa_setup failed"; exit 2; }
-  qa_token || { log "could not mint an API token"; exit 2; }
+  # No token here: there is no service yet. qa_service_start mints one per case.
 }
 
 # ---------------------------------------------------------------------------
@@ -72,33 +73,37 @@ run_Q1() {
   local loop_pid=$!
   sleep 1
 
-  # trigger 1: timer (deploy-by-move to B)
-  cp "$QA_TMP/b.crt" "$QA_TMP/mv.crt"; cp "$QA_TMP/b.key" "$QA_TMP/mv.key"
+  # Every swap goes to a certificate with a strictly newer NotBefore: the service refuses
+  # an older candidate (rollback protection), which is not what Q1 is testing.
+  fresh_cert q1x; fresh_cert q1y; fresh_cert q1z
+
+  # trigger 1: timer (deploy-by-move to X)
+  cp "$QA_TMP/q1x.crt" "$QA_TMP/mv.crt"; cp "$QA_TMP/q1x.key" "$QA_TMP/mv.key"
   mv -f "$QA_TMP/mv.crt" "$filecrt"; mv -f "$QA_TMP/mv.key" "$filekey"
   local i s1=""
-  for i in $(seq 1 20); do s1=$(served_serial); [ "$s1" = "$(cat "$QA_TMP/b.serial")" ] && break; sleep 1; done
-  [ "$s1" = "$(cat "$QA_TMP/b.serial")" ] || { kill $loop_pid 2>/dev/null; qa_record Q1 FAIL "timer reload did not serve B"; return; }
+  for i in $(seq 1 20); do s1=$(served_serial); [ "$s1" = "$(cat "$QA_TMP/q1x.serial")" ] && break; sleep 1; done
+  [ "$s1" = "$(cat "$QA_TMP/q1x.serial")" ] || { kill $loop_pid 2>/dev/null; qa_record Q1 FAIL "timer reload did not serve the new cert"; return; }
 
-  # trigger 2: SIGHUP (swap back to A, expect timer or HUP to serve A)
-  cp "$QA_TMP/a.crt" "$filecrt"; cp "$QA_TMP/a.key" "$filekey"
+  # trigger 2: SIGHUP (swap to Y, then HUP)
+  cp "$QA_TMP/q1y.crt" "$filecrt"; cp "$QA_TMP/q1y.key" "$filekey"
   qa_sighup; sleep 2
-  local s2=""; for i in $(seq 1 15); do s2=$(served_serial); [ "$s2" = "$(cat "$QA_TMP/a.serial")" ] && break; sleep 1; done
+  local s2=""; for i in $(seq 1 15); do s2=$(served_serial); [ "$s2" = "$(cat "$QA_TMP/q1y.serial")" ] && break; sleep 1; done
 
-  # trigger 3: reload endpoint (swap to B then force)
-  cp "$QA_TMP/b.crt" "$filecrt"; cp "$QA_TMP/b.key" "$filekey"
+  # trigger 3: reload endpoint (swap to Z then force)
+  cp "$QA_TMP/q1z.crt" "$filecrt"; cp "$QA_TMP/q1z.key" "$filekey"
   local code; code=$(api POST /v1/config/tools/reload '{"scope":"tls"}')
-  local s3=""; for i in $(seq 1 10); do s3=$(served_serial); [ "$s3" = "$(cat "$QA_TMP/b.serial")" ] && break; sleep 1; done
+  local s3=""; for i in $(seq 1 10); do s3=$(served_serial); [ "$s3" = "$(cat "$QA_TMP/q1z.serial")" ] && break; sleep 1; done
 
   wait $loop_pid 2>/dev/null
   local counts bad pid_ok
   counts=$(cat "$QA_TMP/loop1"); bad=${counts##* }
-  pid_ok=no; [ -d "/proc/$QA_SVC_PID" ] 2>/dev/null || kill -0 "$QA_SVC_PID" 2>/dev/null && pid_ok=yes
+  pid_ok=no; [ "$(svc_listener_pid)" = "$QA_SVC_PID" ] && pid_ok=yes
 
-  if [ "$s2" = "$(cat "$QA_TMP/a.serial")" ] && [ "$s3" = "$(cat "$QA_TMP/b.serial")" ] \
+  if [ "$s2" = "$(cat "$QA_TMP/q1y.serial")" ] && [ "$s3" = "$(cat "$QA_TMP/q1z.serial")" ] \
      && [ "$code" = "200" ] && [ "$bad" = "0" ] && [ "$pid_ok" = yes ]; then
-    qa_record Q1 PASS "serials A->B->A->B; handshakes all ok (0 bad); PID $QA_SVC_PID unchanged"
+    qa_record Q1 PASS "serials A->X->Y->Z (each newer); handshakes all ok (0 bad); PID $QA_SVC_PID unchanged"
   else
-    qa_record Q1 FAIL "sA=$s2 sB=$s3 reload_http=$code bad=$bad pid=$pid_ok"
+    qa_record Q1 FAIL "sY=$s2 sZ=$s3 reload_http=$code bad=$bad pid=$pid_ok"
   fi
 }
 
@@ -107,7 +112,10 @@ run_Q1b() {
   local live="$QA_TMP/live" archive="$QA_TMP/archive"
   mkdir -p "$live" "$archive"
   cp "$QA_TMP/a.crt" "$archive/a-crt.pem"; cp "$QA_TMP/a.key" "$archive/a-key.pem"
-  cp "$QA_TMP/b.crt" "$archive/b-crt.pem"; cp "$QA_TMP/b.key" "$archive/b-key.pem"
+  # B, then A2, each strictly newer than the one before (the service refuses an older candidate).
+  fresh_cert q1bb; fresh_cert q1ba
+  cp "$QA_TMP/q1bb.crt" "$archive/b-crt.pem"; cp "$QA_TMP/q1bb.key" "$archive/b-key.pem"
+  cp "$QA_TMP/q1ba.crt" "$archive/a2-crt.pem"; cp "$QA_TMP/q1ba.key" "$archive/a2-key.pem"
   ln -sf "$archive/a-crt.pem" "$live/fullchain.pem"; ln -sf "$archive/a-key.pem" "$live/privkey.pem"
 
   qa_service_start TLS_CERTIFICATE_SOURCE=file \
@@ -115,7 +123,8 @@ run_Q1b() {
     || { qa_record Q1b FAIL "service did not start"; return; }
 
   cert_loop "$QA_PORT" 26 "$QA_TMP/loop1b" &
-  local loop_pid=$! sleep 1
+  local loop_pid=$!
+  sleep 1
   local i s=""
 
   # cert-first: cert to B, key still A -> mismatch window: A keeps serving
@@ -123,14 +132,14 @@ run_Q1b() {
   s=$(served_serial)
   local mid_ok=yes; [ "$s" = "$(cat "$QA_TMP/a.serial")" ] || mid_ok=no
   ln -sf "$archive/b-key.pem" "$live/privkey.pem"
-  for i in $(seq 1 15); do s=$(served_serial); [ "$s" = "$(cat "$QA_TMP/b.serial")" ] && break; sleep 1; done
-  local pair_ok=no; [ "$s" = "$(cat "$QA_TMP/b.serial")" ] && pair_ok=yes
+  for i in $(seq 1 15); do s=$(served_serial); [ "$s" = "$(cat "$QA_TMP/q1bb.serial")" ] && break; sleep 1; done
+  local pair_ok=no; [ "$s" = "$(cat "$QA_TMP/q1bb.serial")" ] && pair_ok=yes
 
-  # key-first: key to A while cert is B -> still B; then cert to A -> both A
-  ln -sf "$archive/a-key.pem" "$live/privkey.pem"; sleep 6
-  ln -sf "$archive/a-crt.pem" "$live/fullchain.pem"
-  for i in $(seq 1 15); do s=$(served_serial); [ "$s" = "$(cat "$QA_TMP/a.serial")" ] && break; sleep 1; done
-  local back_ok=no; [ "$s" = "$(cat "$QA_TMP/a.serial")" ] && back_ok=yes
+  # key-first: key to A2 while cert is B -> still B; then cert to A2 -> both A2
+  ln -sf "$archive/a2-key.pem" "$live/privkey.pem"; sleep 6
+  ln -sf "$archive/a2-crt.pem" "$live/fullchain.pem"
+  for i in $(seq 1 15); do s=$(served_serial); [ "$s" = "$(cat "$QA_TMP/q1ba.serial")" ] && break; sleep 1; done
+  local back_ok=no; [ "$s" = "$(cat "$QA_TMP/q1ba.serial")" ] && back_ok=yes
 
   wait $loop_pid 2>/dev/null
   local counts bad; counts=$(cat "$QA_TMP/loop1b"); bad=${counts##* }
@@ -153,7 +162,7 @@ run_Q2() {
 
   local ok=1
   # corrupt PEM
-  printf '-----BEGIN CERTIFICATE-----\nZm9vYmFy\n-----END CERTIFICATE-----\n' > "$filecrt"
+  printf -- '-----BEGIN CERTIFICATE-----\nZm9vYmFy\n-----END CERTIFICATE-----\n' > "$filecrt"
   api POST /v1/config/tools/reload '{"scope":"tls"}' >/dev/null; sleep 1
   [ "$(served_serial)" = "$s0" ] || ok=0
   # key mismatch
@@ -181,11 +190,11 @@ run_Q3() {
   # keychain source against a throwaway keychain (non-root leg; Q4 is the
   # System-keychain LaunchDaemon leg and is human-run)
   qa_keychain_init || { qa_record Q3 SKIP "could not create throwaway keychain"; return; }
-  import_identity "$QA_TMP/ec.crt" "$QA_TMP/ec.key" "$QA_KC" "q3.$CN_BASE" \
+  import_identity "$QA_TMP/ec.crt" "$QA_TMP/ec.key" "$QA_KC" "ec.$CN_BASE" \
     || { qa_record Q3 FAIL "identity import into throwaway keychain failed"; return; }
 
   qa_service_start TLS_CERTIFICATE_SOURCE=keychain \
-    TLS_KEYCHAIN="$QA_KC" TLS_KEYCHAIN_IDENTITY_LABEL="q3.$CN_BASE" \
+    TLS_KEYCHAIN="$QA_KC" TLS_KEYCHAIN_IDENTITY_LABEL="ec.$CN_BASE" \
     || { qa_record Q3 FAIL "service did not start with keychain source"; return; }
 
   local s exp12 exp13 inspect_out
@@ -232,9 +241,10 @@ run_Q9() {
 
   # --- Tier 1: LOG_LEVEL debug applies live -------------------------------
   sed -i '' 's/LOG_LEVEL: "info"/LOG_LEVEL: "debug"/' "$conf"
-  sleep "$(( 2 * 5 ))"    # two poll intervals (default 5 s)
+  # Force the reload right away: if the file watcher's poll got there first the
+  # change is already applied and the forced reload would (correctly) report nothing.
   api POST /v1/config/tools/reload '{"scope":"config"}' >/dev/null
-  sleep 1
+  sleep 2
   grep -q 'debug' "$QA_TMP/service.log" || { ok=0; notes="$notes tier1-no-debug-lines"; }
   grep -q '"LOG_LEVEL"' "$QA_TMP/last.json" || { ok=0; notes="$notes tier1-not-in-applied"; }
 
@@ -289,7 +299,7 @@ run_Q10() {
 
   # a running job: the debug "simple" job takes ~20 s
   local code; code=$(api POST /v1/jobs/debug '{"profile":"simple"}')
-  [ "$code" = "200" ] || [ "$code" = "201" ] || { ok=0; notes="$notes job-start-$code"; }
+  case "$code" in 200|201|202) : ;; *) ok=0; notes="$notes job-start-$code" ;; esac
 
   code=$(api POST /v1/config/tools/drain '{"timeout_seconds":120}')
   [ "$code" = "202" ] || { ok=0; notes="$notes drain-$code"; }
@@ -321,7 +331,7 @@ run_Q10() {
 
   # after undrain a new job is admitted again
   code=$(api POST /v1/jobs/debug '{"profile":"simple"}')
-  [ "$code" = "200" ] || [ "$code" = "201" ] || { ok=0; notes="$notes rejob-$code"; }
+  case "$code" in 200|201|202) : ;; *) ok=0; notes="$notes rejob-$code" ;; esac
 
   if [ "$ok" = 1 ]; then
     qa_record Q10 PASS "drain 202/probe DRAINING/503+Retry-After/job finished/undrain active/re-admission ok (the launchd + orchestrator half is the human leg)"
@@ -343,8 +353,8 @@ main() {
     esac
   done
 
-  gate
   trap 'qa_teardown' EXIT
+  gate
 
   local c
   for c in $CASES; do
@@ -360,9 +370,9 @@ main() {
     fi
   done
 
-  QA_RESULTS_FILE=${QA_RESULTS_FILE:-$QA_TMP/results.md}
-  qa_results_md > "$QA_RESULTS_FILE"
-  log "results: $QA_RESULTS_FILE"
+  printf '\n'
+  qa_results_md
+  [ -n "${QA_RESULTS_FILE:-}" ] && { qa_results_md > "$QA_RESULTS_FILE"; log "results saved: $QA_RESULTS_FILE"; }
   echo "$QA_RESULTS" | grep -q '| FAIL |' && exit 1
   exit 0
 }

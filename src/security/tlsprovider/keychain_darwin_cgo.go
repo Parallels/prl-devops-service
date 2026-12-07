@@ -19,7 +19,6 @@ package tlsprovider
 
 #include <Security/Security.h>
 #include <CoreFoundation/CoreFoundation.h>
-#include <LocalAuthentication/LocalAuthentication.h>
 #include <objc/runtime.h>
 #include <objc/message.h>
 #include <stdlib.h>
@@ -32,6 +31,10 @@ package tlsprovider
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 enum { ALG_ECDSA = 1, ALG_RSA_PSS = 2, ALG_RSA_PKCS1 = 3 };
+
+// Newer SDKs changed how cgo types CF references (pointer vs integer), so Go
+// never compares them to nil/0 directly: it asks C.
+static int ref_is_null(CFTypeRef r) { return r == NULL; }
 
 static SecKeychainRef open_keychain(const char *path, OSStatus *st) {
 	SecKeychainRef kc = NULL;
@@ -46,14 +49,21 @@ static SecKeychainRef open_keychain(const char *path, OSStatus *st) {
 // covers where it does not). Created via the ObjC runtime to avoid a
 // hand-written .m file; nil when the framework/class is unavailable.
 static void *make_la_context(void) {
-	Class cls = objc_getClass("LAContext");
+	id cls = (id)objc_getClass("LAContext");
 	if (!cls) { return NULL; }
-	id (*newFn)(Class, SEL) = (id (*)(Class, SEL))objc_msgSend;
-	id ctx = newFn((id)cls, sel_registerName("new"));
+	id (*newFn)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+	id ctx = newFn(cls, sel_registerName("new"));
 	if (!ctx) { return NULL; }
-	void (*setInteractionAllowed)(id, SEL, signed char) =
-		(void (*)(id, SEL, signed char))objc_msgSend;
-	setInteractionAllowed(ctx, sel_registerName("setInteractionAllowed:"), (signed char)0);
+	// The LAContext property is interactionNotAllowed (macOS 10.13+); guard the
+	// call so an SDK/runtime without it degrades to the Go-side timeout instead
+	// of raising an uncaught NSException.
+	SEL setter = sel_registerName("setInteractionNotAllowed:");
+	BOOL (*respondsFn)(id, SEL, SEL) = (BOOL (*)(id, SEL, SEL))objc_msgSend;
+	if (respondsFn(ctx, sel_registerName("respondsToSelector:"), setter)) {
+		void (*setInteractionNotAllowed)(id, SEL, signed char) =
+			(void (*)(id, SEL, signed char))objc_msgSend;
+		setInteractionNotAllowed(ctx, setter, (signed char)1);
+	}
 	return ctx;
 }
 
@@ -131,7 +141,8 @@ static SecKeyAlgorithm pick_alg(int kind, int hashBits) {
 // NULL with errmsg set.
 static unsigned char *sign_digest(SecKeyRef key, int kind, int hashBits,
                                   const unsigned char *dig, int dlen,
-                                  int *outlen, char *errmsg, int errcap) {
+                                  int *outlen, long *code, char *errmsg, int errcap) {
+	*code = 0;
 	SecKeyAlgorithm alg = pick_alg(kind, hashBits);
 	if (!alg) { snprintf(errmsg, errcap, "unsupported algorithm kind=%d bits=%d", kind, hashBits); return NULL; }
 	if (!SecKeyIsAlgorithmSupported(key, kSecKeyOperationTypeSign, alg)) {
@@ -144,10 +155,11 @@ static unsigned char *sign_digest(SecKeyRef key, int kind, int hashBits,
 	CFRelease(in);
 	if (!sig) {
 		CFStringRef d = err ? CFErrorCopyDescription(err) : NULL;
-		long code = err ? (long)CFErrorGetCode(err) : 0;
+		long ecode = err ? (long)CFErrorGetCode(err) : 0;
+		*code = ecode;
 		char buf[400] = "unknown";
 		if (d) { CFStringGetCString(d, buf, sizeof buf, kCFStringEncodingUTF8); CFRelease(d); }
-		snprintf(errmsg, errcap, "SecKeyCreateSignature failed (code %ld): %s", code, buf);
+		snprintf(errmsg, errcap, "SecKeyCreateSignature failed (code %ld): %s", ecode, buf);
 		if (err) CFRelease(err);
 		return NULL;
 	}
@@ -231,12 +243,17 @@ func (s *keychainSigner) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts
 	}
 
 	var outLen C.int
+	var osCode C.long
 	var errBuf [512]C.char
 	digestPtr := (*C.uchar)(unsafe.Pointer(&digest[0]))
 	p := C.sign_digest(s.key, kind, bits, digestPtr, C.int(len(digest)),
-		&outLen, &errBuf[0], C.int(len(errBuf)))
+		&outLen, &osCode, &errBuf[0], C.int(len(errBuf)))
 	if p == nil {
-		return nil, errors.New(C.GoString(&errBuf[0]))
+		raw := C.GoString(&errBuf[0])
+		if mapped := signStatusError(int(osCode)); mapped != nil {
+			return nil, fmt.Errorf("%w [%s]", mapped, raw)
+		}
+		return nil, errors.New(raw)
 	}
 	defer C.free(unsafe.Pointer(p))
 
@@ -309,7 +326,7 @@ func (p *KeychainProvider) Load(ctx basecontext.ApiContext) (*tls.Certificate, C
 
 	var st C.OSStatus
 	kc := C.open_keychain(cpath, &st)
-	if kc == nil || st != 0 {
+	if C.ref_is_null(C.CFTypeRef(kc)) != 0 || st != 0 {
 		return nil, CertInfo{}, osStatusError("open keychain "+path, st)
 	}
 	defer C.CFRelease(C.CFTypeRef(kc))
@@ -320,8 +337,8 @@ func (p *KeychainProvider) Load(ctx basecontext.ApiContext) (*tls.Certificate, C
 	}
 
 	arr := C.list_identities(kc, lactx, &st)
-	if arr == nil || st != 0 {
-		if arr != nil {
+	if C.ref_is_null(C.CFTypeRef(arr)) != 0 || st != 0 {
+		if C.ref_is_null(C.CFTypeRef(arr)) == 0 {
 			C.CFRelease(C.CFTypeRef(arr))
 		}
 		return nil, CertInfo{}, osStatusError("list identities in "+path, st)
@@ -375,7 +392,7 @@ func collectCandidates(arr C.CFArrayRef) ([]identityCandidate, []C.SecIdentityRe
 		id := C.identity_at(arr, C.long(i))
 		var st C.OSStatus
 		der := C.identity_cert_der(id, &st)
-		if st != 0 || der == nil {
+		if st != 0 || C.ref_is_null(C.CFTypeRef(der)) != 0 {
 			continue
 		}
 		bytes := C.GoBytes(unsafe.Pointer(C.CFDataGetBytePtr(der)), C.int(C.CFDataGetLength(der)))
@@ -415,7 +432,7 @@ func inspectKeychain(keychainPath string) ([]KeychainIdentityInfo, error) {
 
 	var st C.OSStatus
 	kc := C.open_keychain(cpath, &st)
-	if kc == nil || st != 0 {
+	if C.ref_is_null(C.CFTypeRef(kc)) != 0 || st != 0 {
 		return nil, osStatusError("open keychain "+keychainPath, st)
 	}
 	defer C.CFRelease(C.CFTypeRef(kc))
@@ -426,8 +443,8 @@ func inspectKeychain(keychainPath string) ([]KeychainIdentityInfo, error) {
 	}
 
 	arr := C.list_identities(kc, lactx, &st)
-	if arr == nil || st != 0 {
-		if arr != nil {
+	if C.ref_is_null(C.CFTypeRef(arr)) != 0 || st != 0 {
+		if C.ref_is_null(C.CFTypeRef(arr)) == 0 {
 			C.CFRelease(C.CFTypeRef(arr))
 		}
 		return nil, osStatusError("list identities in "+keychainPath, st)

@@ -85,6 +85,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /v1/config/tls` reports "binary no longer trusted for this key; run
   'prldevops tls trust'". Builds without `CGO_ENABLED=1` on darwin, and every non-macOS platform,
   fail loudly at startup validation instead of silently falling back.
+- fix: **the macOS Keychain TLS source builds against the macOS 27 SDK and names the fix when the key prompt is dismissed.**
+  The cgo layer no longer includes `LocalAuthentication.h` in plain C (the build failed on the new SDK), no longer
+  compares Core Foundation references to `nil`, and sets the `LAContext` property `interactionNotAllowed` correctly (it
+  called a selector that does not exist and aborted the process). A sign refused with `-128` — the consent dialog
+  dismissed or denied — now reports "binary not trusted for this key; run 'prldevops tls trust'" like `-25308` does,
+  instead of a bare `CSSM Exception`.
+- fix: `POST /v1/config/tools/reload` accepts a request body of at most 4 KiB.
+- test: **`qa/tls-keychain-live-reload` builds and signs the current checkout and runs the TLS/Keychain/live-reload
+  scenarios.** `run.sh` covers Q1-Q3, Q6, Q9 and Q10; `manual.sh` guides the rest (the root LaunchDaemon against the System
+  keychain, untrusted binary, renewal, upgrade, sleep/reboot, drain on an orchestrator, the customer canary), pausing
+  where a person must look and recording a verdict. Handshake checks require a completed handshake, because the server
+  sends its certificate before it signs.
 - feat: **configuration changes can now be applied live**, without dropping the service. The
   configuration file is polled every `CONFIG_RELOAD_INTERVAL_SECONDS` (default 5, `0` disables
   the timer; the poll is rename-safe, so deploy-by-move works), a `SIGHUP` or a super-user

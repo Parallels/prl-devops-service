@@ -16,6 +16,11 @@ helpers (`gen_cert`, `qa_service_start`, `api`, `served_serial`, `tls_handshake_
 `import_identity`, `qa_teardown`) exist exactly so. The automated leg reports the human
 scenarios as SKIP — **SKIP is not a pass**; every row needs a verdict from this machine.
 
+**Guided leg:** `qa/tls-keychain-live-reload/manual.sh` walks Q4, Q5, Q7, Q8, Q10 (human half), Q11
+(`Q11r` after the reboot) and Q12: it runs every step it safely can, pauses where you must look or act,
+lists the possible outcomes, records your verdict and prints the table. sudo steps are announced and
+confirmed first; `manual.sh --cleanup` removes the daemon and System-keychain test identities.
+
 ---
 
 ## Prerequisites

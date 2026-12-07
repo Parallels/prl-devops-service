@@ -14,6 +14,9 @@ import (
 	"github.com/Parallels/prl-devops-service/security/tlsprovider"
 )
 
+// maxReloadRequestBytes bounds POST /config/tools/reload: the request is {"scope":...,"dry_run":...}.
+const maxReloadRequestBytes = 4 << 10
+
 // registerConfigTlsHandlers registers the certificate reload/observability
 // endpoints (task 03). Both require SUPER_USER: they can force a certificate
 // swap and expose certificate metadata (implementation guide §5, D8).
@@ -55,7 +58,8 @@ func ReloadConfigurationHandler() restapi.ControllerHandler {
 		defer Recover(ctx, r, w)
 
 		request := models.TlsReloadRequest{}
-		body, err := io.ReadAll(r.Body)
+		// The body is a tiny JSON object; cap it so a SUPER_USER client cannot make the node buffer an arbitrary payload.
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxReloadRequestBytes))
 		if err != nil {
 			ReturnApiError(ctx, w, models.NewFromError(err))
 			return
