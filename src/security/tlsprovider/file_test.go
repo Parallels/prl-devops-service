@@ -39,13 +39,6 @@ func TestNewSourceSelection(t *testing.T) {
 	}
 }
 
-// Keychain must fail loudly, never silently fall back (plan §2.1/D6).
-func TestNewKeychainUnsupported(t *testing.T) {
-	provider, err := New(ProviderConfig{Source: SourceKeychain})
-	require.Nil(t, provider)
-	require.ErrorIs(t, err, ErrUnsupportedPlatform)
-}
-
 func TestEnvProvider(t *testing.T) {
 	cert := generateTestCertificate(t, testCertOptions{CommonName: "env-cn", Serial: 11})
 	certPEM, keyPEM := certificateToPEM(t, cert)

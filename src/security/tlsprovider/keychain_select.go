@@ -72,10 +72,17 @@ type selectedIdentity struct {
 // later NotAfter, then higher SHA-1 for determinism). Errors name the
 // filter, how many identities were considered and the SHA-1 of the rejected
 // ones — never key material.
+// errEmptyKeychainFilter is the error for a keychain source with no identity selector. It is
+// returned before the keychain is opened, so a missing selector is reported the same way on every
+// machine (not as whatever the keychain happens to answer when it holds no identity).
+func errEmptyKeychainFilter() error {
+	return fmt.Errorf("keychain identity filter is empty: set %s, %s or %s",
+		"TLS_KEYCHAIN_IDENTITY_LABEL", "TLS_KEYCHAIN_IDENTITY_SHA1", "TLS_KEYCHAIN_ISSUER_CN")
+}
+
 func selectIdentity(candidates []identityCandidate, filter KeychainFilter, now time.Time) (*selectedIdentity, error) {
 	if filter.isEmpty() {
-		return nil, fmt.Errorf("keychain identity filter is empty: set %s, %s or %s",
-			"TLS_KEYCHAIN_IDENTITY_LABEL", "TLS_KEYCHAIN_IDENTITY_SHA1", "TLS_KEYCHAIN_ISSUER_CN")
+		return nil, errEmptyKeychainFilter()
 	}
 
 	expectedSHA1 := ""

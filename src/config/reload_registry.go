@@ -167,6 +167,7 @@ var reloadRegistry = map[string]reloadEntry{
 
 	// ---- Tier 3: process restart ------------------------------------------------
 	constants.ENCRYPTION_SECURITY_KEY_ENV_VAR:  {tier: TierProcessRestart, reason: "rotating it orphans rows encrypted with the old key"},
+	constants.ENCRYPTION_AUTO_KEY_ENV_VAR:      {tier: TierProcessRestart, reason: "read once when the database connection opens, to decide whether a local credentials key is generated"},
 	constants.DATABASE_FOLDER_ENV_VAR:          {tier: TierProcessRestart, reason: "database paths are fixed at process start"},
 	constants.DB_TYPE_ENV_VAR:                  {tier: TierProcessRestart, reason: "the database engine is chosen at startup"},
 	constants.DB_PATH_ENV_VAR:                  {tier: TierProcessRestart, reason: "database paths are fixed at process start"},

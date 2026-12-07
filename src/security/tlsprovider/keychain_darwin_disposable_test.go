@@ -76,7 +76,13 @@ func TestKeychainProviderServesDisposableIdentity(t *testing.T) {
 	require.NoError(t, os.WriteFile(keyFile, []byte(keyPEM), 0o600))
 
 	const pkcs12Password = "ci-ephemeral"
-	out, err := exec.Command("openssl", "pkcs12", "-export",
+	// /usr/bin/openssl is LibreSSL: `security import` rejects the PKCS#12 files that Homebrew's
+	// OpenSSL 3 (first on PATH on the runners) writes ("MAC verification failed").
+	opensslBin := "/usr/bin/openssl"
+	if _, statErr := os.Stat(opensslBin); statErr != nil {
+		opensslBin = "openssl"
+	}
+	out, err := exec.Command(opensslBin, "pkcs12", "-export",
 		"-inkey", keyFile, "-in", certFile, "-out", pkcs12File,
 		"-passout", "pass:"+pkcs12Password).CombinedOutput()
 	if err != nil {

@@ -320,6 +320,12 @@ func (p *KeychainProvider) keychainPath() string {
 func (p *KeychainProvider) Load(ctx basecontext.ApiContext) (*tls.Certificate, CertInfo, error) {
 	_ = ctx
 
+	// Validate the selector before touching the keychain: an empty filter must never serve a
+	// certificate, and the reason must not depend on what the keychain contains.
+	if p.resolveFilter().isEmpty() {
+		return nil, CertInfo{}, errEmptyKeychainFilter()
+	}
+
 	path := p.keychainPath()
 	cpath := C.CString(path)
 	defer C.free(unsafe.Pointer(cpath))
