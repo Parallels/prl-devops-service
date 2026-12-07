@@ -11,6 +11,8 @@ on:
       - "src/**"
       - ".golangci.yml"
       - ".github/workflows/go-legacy-guard.yml"
+permissions:
+  contents: read
 jobs:
   guard:
     runs-on: ubuntu-latest
