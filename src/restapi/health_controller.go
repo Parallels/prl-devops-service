@@ -3,6 +3,8 @@ package restapi
 import (
 	"encoding/json"
 	"net/http"
+
+	"github.com/Parallels/prl-devops-service/drain"
 )
 
 type HealthProbeResponse struct {
@@ -10,7 +12,10 @@ type HealthProbeResponse struct {
 }
 
 // @Summary		Gets the API Health Probe
-// @Description	This endpoint returns the API Health Probe
+// @Description	This endpoint returns the API Health Probe. HTTP 200 always;
+// @Description	while the node is draining the status reads "DRAINING" (task 07)
+// @Description	so load balancers and the orchestrator stop admitting work
+// @Description	without treating the node as unhealthy.
 // @Tags			Config
 // @Produce		json
 // @Success		200	{object}	map[string]string
@@ -22,7 +27,7 @@ type HealthProbeResponse struct {
 func (c *HttpListener) Probe() ControllerHandler {
 	return func(w http.ResponseWriter, r *http.Request) {
 		response := HealthProbeResponse{
-			Status: "OK",
+			Status: drain.ProbeStatus(),
 		}
 
 		w.WriteHeader(http.StatusOK)

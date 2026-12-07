@@ -2,6 +2,7 @@ package startup
 
 import (
 	"encoding/base64"
+	"os"
 	"time"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
@@ -9,6 +10,7 @@ import (
 	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/Parallels/prl-devops-service/data/models"
 	data_models "github.com/Parallels/prl-devops-service/data/models"
+	"github.com/Parallels/prl-devops-service/drain"
 	"github.com/Parallels/prl-devops-service/errors"
 	"github.com/Parallels/prl-devops-service/helpers"
 	"github.com/Parallels/prl-devops-service/install"
@@ -27,6 +29,7 @@ import (
 	providerlogs "github.com/Parallels/prl-devops-service/serviceprovider/logs"
 	"github.com/Parallels/prl-devops-service/serviceprovider/stats"
 	"github.com/Parallels/prl-devops-service/serviceprovider/system"
+	"github.com/Parallels/prl-devops-service/settings"
 	"github.com/Parallels/prl-devops-service/startup/migrations"
 	"github.com/Parallels/prl-devops-service/telemetry"
 	cryptorand "github.com/cjlapao/common-go-cryptorand"
@@ -47,6 +50,10 @@ func Init(ctx basecontext.ApiContext) {
 	password.New(ctx)
 	jwt.New(ctx)
 	bruteforceguard.New(ctx)
+
+	// Task 05: hot-reload subscribers for the startup-cached security
+	// options; the file poller itself starts with the HTTP listener.
+	wireConfigReloadSubscribers(ctx)
 }
 
 func Start(ctx basecontext.ApiContext) {
@@ -69,20 +76,21 @@ func Start(ctx basecontext.ApiContext) {
 	// We check both directions so that a freshly deployed agent that just had
 	// PD installed (and may not have included "host" in ENABLED_MODULES, or
 	// where PD was not ready at the previous boot) gets the module enabled
-	// automatically.
+	// automatically. A single availability snapshot is not trusted when it
+	// says "unavailable" while the PD binaries are on disk — at boot the VM
+	// service or the license activation may still be in flight, so the probe
+	// is re-run a bounded number of times before the module decision. A
+	// runtime watcher also recovers PD that becomes available long after
+	// startup by enabling the module and exiting cleanly so the KeepAlive
+	// service unit restarts the process with host-mode routes registered.
 	if system.GetOperatingSystem() == "macos" || system.GetOperatingSystem() == "darwin" {
 		provider := serviceprovider.Get()
-		pdAvailable := provider.IsParallelsDesktopAvailable()
-		if cfg.IsModuleEnabled(constants.HOST_MODE) && !pdAvailable {
-			ctx.LogWarnf("Parallels Desktop is not available, disabling host module")
-			cfg.DisableModule(constants.HOST_MODE)
-		} else if !cfg.IsModuleEnabled(constants.HOST_MODE) && pdAvailable {
-			ctx.LogInfof("Parallels Desktop is available; auto-enabling host module")
-			cfg.EnableModule(constants.HOST_MODE)
-			// Persist the updated module list to the service config file so
-			// the setting survives a service restart.
-			install.PersistEnabledModules(ctx)
-		}
+		persistModules := func() { install.PersistEnabledModules(ctx) }
+		syncHostModuleWithParallelsDesktop(ctx, cfg, provider, pdBootRecheckAttempts, pdBootRecheckDelay, persistModules)
+		go watchHostModuleRecovery(ctx, cfg, provider, pdAvailabilityWatchInterval, persistModules, func() {
+			ctx.LogWarnf("Restarting service so host-mode routes are registered")
+			os.Exit(0)
+		})
 	}
 
 	ctx.LogInfof("Enabled Modules: %v", cfg.GetEnabledModules())
@@ -119,24 +127,118 @@ func Start(ctx basecontext.ApiContext) {
 		ds.Start()
 	}
 
+	// Legacy data migration (PBI #424): legacy JSON store → GORM schema,
+	// once, idempotent, marker-gated. SQL mode only (post-#421 flip: the
+	// escape hatch has no SQL handle to migrate into). Gate: DB_AUTO_MIGRATE
+	// (#420). Exit policy mirrors #418 task 05 (src/main.go precedent): the
+	// API command cannot serve half-migrated data — everything else warns
+	// and continues (rollback already happened inside the migrator).
+	// Placed BEFORE seeding (matrix round 3): the migration must land the
+	// frozen legacy rows first so SeedId/SeedDefault* reconcile on top of
+	// them instead of colliding (duplicate config singleton; T9 username
+	// clash), and so RecoverOngoingJobs below sees migrated jobs. AD-4's
+	// schema-loop ordering is untouched (that loop is legacy-mode-only).
+	if svc := serviceprovider.Get(); svc != nil && svc.Legacy() == nil {
+		if am, amErr := config.Get().DatabaseAutoMigrate(); amErr != nil {
+			ctx.LogWarnf("Legacy data migration skipped — DB_AUTO_MIGRATE invalid: %v", amErr)
+		} else if !am {
+			ctx.LogInfof("Legacy data migration skipped — DB_AUTO_MIGRATE is disabled")
+		} else {
+			if err := runLegacyDataMigration(ctx); err != nil {
+				ctx.LogErrorf("Legacy data migration failed (all changes rolled back): %v", err)
+				if config.Get().GetRunningCommand() == constants.API_COMMAND {
+					os.Exit(1) // sole os.Exit in this path; grep-audited like #418's
+				}
+			}
+		}
+	}
+
 	// Seeding defaults
 	ctx.LogInfof("Seeding defaults")
 	if err := SeedDefaults(); err != nil {
 		panic(err)
 	}
 
-	// Clean up expired/used enrollment tokens at startup
+	// Central settings service (DB-backed overrides beating env/flag/file,
+	// applied live through the config override resolver). Non-fatal by
+	// design: legacy JSON mode has no SQL handle — log and stay inert.
+	if _, err := settings.InitService(ctx); err != nil {
+		ctx.LogWarnf("Settings service unavailable, feature inert: %v", err)
+	} else if cfg.IsOrchestrator() {
+		settings.StartSyncEngine(ctx)
+	}
+
+	// Replica identity, before anything can stamp a row with it or recover one by
+	// it: helpers caches the identity on first use, and the housekeeping below
+	// matches running jobs on it. Orchestrator only — a host has no replicas and
+	// nothing attributes work to it by node.
+	if cfg.IsOrchestrator() {
+		installNodeIdentity(ctx, func() (string, error) { return system.GetUniqueId(ctx) })
+	}
+
+	// Startup data housekeeping (engine-neutral: GetDatabaseService routes
+	// to whichever backend S3 selected).
 	if dbService, err := serviceprovider.GetDatabaseService(ctx); err == nil {
+		// #421 D-8/OQ-421-4 (SQL mode only): the legacy engine ran
+		// RecoverOngoingJobs and the ghost-job ticker INSIDE Connect
+		// (data/main.go:117/:615); the SQL engine has no such side effects,
+		// so startup owns both — Recover always-on per the plan decision
+		// (flagged for PO in the PR), watcher via a LOCAL interface
+		// assertion (R-1 keeps DatabaseService closed).
+		if serviceprovider.Get().Legacy() == nil {
+			// Task 07: a stop made while drained was planned (upgrade), not a
+			// crash — the marker decides the reason the recovered jobs carry.
+			drainInterrupted := drain.ConsumeMarker(cfg.DatabaseFolder())
+
+			// Node-scoped where the backend can scope it: replicas share this
+			// database, and failing every running job at boot would kill the
+			// other replica's in-flight work — including the VM creates whose
+			// capacity reservations it holds. Same local-assertion shape as the
+			// watcher below (R-1 keeps DatabaseService closed).
+			if rn, ok := dbService.(interface {
+				RecoverOngoingJobsForNode(basecontext.ApiContext, []string)
+			}); ok {
+				if wr, okReason := dbService.(interface {
+					RecoverOngoingJobsForNodeWithReason(basecontext.ApiContext, []string, string)
+				}); okReason && drainInterrupted {
+					wr.RecoverOngoingJobsForNodeWithReason(ctx, helpers.NodeIDAliases(), "Interrupted by drain")
+				} else {
+					rn.RecoverOngoingJobsForNode(ctx, helpers.NodeIDAliases())
+				}
+			} else {
+				dbService.RecoverOngoingJobs(ctx)
+			}
+			if sw, ok := dbService.(interface{ StartStaleJobWatcher(basecontext.ApiContext) }); ok {
+				sw.StartStaleJobWatcher(ctx)
+			}
+			// Drain endpoints/counter/watcher-pause (task 07).
+			wireDrain(ctx, dbService)
+
+			// A rename of this replica through the settings service takes effect
+			// now instead of at next boot, and its rows follow it. Only meaningful
+			// where a node identity exists at all.
+			if cfg.IsOrchestrator() {
+				renamer, _ := dbService.(jobOwnerRenamer)
+				registerIdentityRenameHook(ctx, renamer)
+			}
+		}
 		if err := dbService.DeleteExpiredEnrollmentTokens(ctx); err != nil {
 			ctx.LogWarnf("Could not purge expired enrollment tokens: %v", err)
 		}
 	}
 
-	ctx.LogInfof("Applying migrations")
-	for _, migration := range schemaMigrations {
-		if err := migration.Apply(); err != nil {
-			ctx.LogErrorf("Error applying migration: %v", err)
+	// Legacy schema migrators are file-store-only (AD-4). SQL mode: the
+	// schema belongs to AutoMigrate + #424; SchemaVersion stays consistent
+	// through the schema_metadata row (task 08).
+	if serviceprovider.Get().Legacy() != nil {
+		ctx.LogInfof("Applying migrations")
+		for _, migration := range schemaMigrations {
+			if err := migration.Apply(); err != nil {
+				ctx.LogErrorf("Error applying migration: %v", err)
+			}
 		}
+	} else {
+		ctx.LogInfof("SQL mode: legacy schema migrations skipped (AutoMigrate/#424 own the schema)")
 	}
 
 	// lets import any reverse proxy configuration hosts we have into the db and remove them from the config
@@ -167,6 +269,7 @@ func Start(ctx basecontext.ApiContext) {
 		ctx.LogInfof("[Orchestrator] Public URL: %s", cfg.OrchestratorPublicUrl())
 		ctx.LogInfof("[Orchestrator] API Port: %s, TLS: %v", cfg.ApiPort(), cfg.TlsEnabled())
 		ctx.LogInfof("[Orchestrator] Catalog Enabled: %v", cfg.IsCatalog())
+
 		canUseOwnResources := false
 		if system.GetOperatingSystem() == "linux" {
 			canUseOwnResources = false

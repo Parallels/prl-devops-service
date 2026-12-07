@@ -125,6 +125,10 @@ func (c *HttpClientService) Put(url string, data interface{}, destination interf
 	return c.RequestData(HttpClientServiceVerbPut, url, data, destination)
 }
 
+func (c *HttpClientService) Patch(url string, data interface{}, destination interface{}) (*HttpClientServiceResponse, error) {
+	return c.RequestData(HttpClientServiceVerbPatch, url, data, destination)
+}
+
 func (c *HttpClientService) Delete(url string, destination interface{}) (*HttpClientServiceResponse, error) {
 	return c.RequestData(HttpClientServiceVerbDelete, url, nil, destination)
 }

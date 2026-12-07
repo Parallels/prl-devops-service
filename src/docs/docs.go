@@ -84,7 +84,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "This endpoint returns the API Health Probe",
+                "description": "This endpoint returns the API Health Probe. HTTP 200 always;\nwhile the node is draining the status reads \"DRAINING\" (task 07)\nso load balancers and the orchestrator stop admitting work\nwithout treating the node as unhealthy.",
                 "produces": [
                     "application/json"
                 ],
@@ -2215,6 +2215,346 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Streams the metadata JSON of a catalog machine stored in this node's local catalog directory.",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "Catalogs"
+                ],
+                "summary": "Downloads a catalog machine metadata file",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalog ID",
+                        "name": "catalogId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Architecture",
+                        "name": "architecture",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stores the metadata JSON of a catalog machine in this node's local catalog directory.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalogs"
+                ],
+                "summary": "Uploads a catalog machine metadata file",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalog ID",
+                        "name": "catalogId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Architecture",
+                        "name": "architecture",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "MD5 checksum of the uploaded bytes",
+                        "name": "X-Package-Checksum",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiCommonResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/catalog/local/{catalogId}/{version}/{architecture}/pack": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Streams the pack of a catalog machine stored in this node's local catalog directory.\nThe identity comes from the URL; the file is derived from it, never supplied by the caller.",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "Catalogs"
+                ],
+                "summary": "Downloads a catalog machine pack",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalog ID",
+                        "name": "catalogId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Architecture",
+                        "name": "architecture",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stores a machine pack in this node's local catalog directory. The manifest must be\nregistered first, and X-Package-Checksum must carry the MD5 of the bytes sent.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalogs"
+                ],
+                "summary": "Uploads a catalog machine pack",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalog ID",
+                        "name": "catalogId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Architecture",
+                        "name": "architecture",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "MD5 checksum of the uploaded bytes",
+                        "name": "X-Package-Checksum",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiCommonResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/catalog/pull": {
             "put": {
                 "security": [
@@ -3522,6 +3862,111 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/config/tls": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the non-secret description of the certificate currently served: source, subject, issuer, serial, validity window and the last reload diagnostics. Key material is never exposed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Gets the TLS certificate status",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TlsCertificateStatus"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/config/tools/drain": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Puts the node into drain mode: the health probe reports DRAINING (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After, and running jobs keep working up to DRAIN_TIMEOUT. Idempotent — draining an already draining node just re-reports the state.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Drains the node",
+                "parameters": [
+                    {
+                        "description": "Optional per-drain timeout (seconds)",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/models.DrainRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/models.DrainResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/config/tools/install": {
             "post": {
                 "security": [
@@ -3573,6 +4018,66 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/config/tools/reload": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Re-reads the configured certificate source (env, files or macOS Keychain) and/or the configuration file, depending on scope (tls, config or all). Candidates are validated before any swap; on any failure the previous certificate or configuration keeps serving and the reason is reported in \"errors\". Key material and secret values are never echoed.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Reloads the TLS certificate",
+                "parameters": [
+                    {
+                        "description": "Reload scope (tls, config or all) and optional dry_run",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.TlsReloadRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.ConfigReloadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/config/tools/restart": {
             "post": {
                 "security": [
@@ -3603,6 +4108,46 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/config/tools/undrain": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the node to active service: the probe reports OK again and new jobs are admitted. Running jobs are untouched.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Leaves drain mode",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.DrainResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/models.OAuthErrorResponse"
                         }
@@ -3754,7 +4299,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                                "$ref": "#/definitions/models.ParallelsVM"
                             }
                         }
                     },
@@ -3913,7 +4458,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -3968,7 +4513,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -4235,7 +4780,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -5374,6 +5919,279 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/orchestrator/hosts/settings/values/{key}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Value for ALL hosts (the tier every per-host override wins over). Applied by the sync engine on its next push. Body: {\"value\":\"...\"}",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Sets a hosts-global setting",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalogued setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Override value",
+                        "name": "value",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingValueRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingValueResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Drops the hosts-global override (hosts fall back to the catalog default unless a per-host override exists).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Removes a hosts-global setting",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalogued setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/orchestrator/hosts/{hostId}/settings/values": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Shows exactly what the given host will hold after the next successful sync (hosts-global plus per-host overrides, host wins) together with its drift state.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Gets a host's resolved settings values",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hostId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingsHostValuesResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/orchestrator/hosts/{hostId}/settings/values/{key}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Override for a single host (wins over the hosts-global tier). Applied by the sync engine on its next push. Body: {\"value\":\"...\"}",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Sets a per-host setting",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hostId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Catalogued setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Override value",
+                        "name": "value",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingValueRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingValueResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Drops the per-host override (the hosts-global tier takes over).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Removes a per-host setting",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hostId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Catalogued setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/orchestrator/hosts/{id}": {
             "get": {
                 "security": [
@@ -5870,7 +6688,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                                "$ref": "#/definitions/models.ParallelsVM"
                             }
                         }
                     },
@@ -6043,7 +6861,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -6099,7 +6917,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -6389,7 +7207,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -7026,7 +7844,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -7209,7 +8027,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -7850,7 +8668,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                                "$ref": "#/definitions/models.ParallelsVM"
                             }
                         }
                     },
@@ -8051,7 +8869,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -8306,7 +9124,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -8866,7 +9684,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM"
+                            "$ref": "#/definitions/models.ParallelsVM"
                         }
                     },
                     "400": {
@@ -9072,6 +9890,180 @@ const docTemplate = `{
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/orchestrator/settings/sync": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Immediately pushes the current managed bundles to all hosts or to a single host (\"host:\u003chostId\u003e\"). Idempotent: hosts already holding the current bundle answer unchanged.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Syncs settings to hosts",
+                "parameters": [
+                    {
+                        "description": "Sync target",
+                        "name": "target",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingsSyncTargetRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.SettingsSyncResult"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/orchestrator/settings/values/{key}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The orchestrator's own values — scope=orchestrator, the layer that wins over its local layer and shadows env/file/default for the orchestrator process. Applied live, no restart. Pass ?node=\u003cmachine-id\u003e to address one replica's own layer instead (scope node:\u003cmachine-id\u003e, the machine_id reported by /v1/config/hardware) — required for ORCHESTRATOR_NODE_ID, which is refused in the shared scope because every replica attached to this database would otherwise read the same identity. Body: {\"value\":\"...\"}",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Sets a setting on the orchestrator node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalogued setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine id of the replica to address (its own layer); defaults to the shared orchestrator layer",
+                        "name": "node",
+                        "in": "query"
+                    },
+                    {
+                        "description": "Override value",
+                        "name": "value",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingValueRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingValueResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Drops the orchestrator's own override (env, config file or catalog default take over again). Accepts the same ?node=\u003cmachine-id\u003e addressing as the write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Removes a setting from the orchestrator node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalogued setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine id of the replica to address (its own layer); defaults to the shared orchestrator layer",
+                        "name": "node",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
                         }
                     }
                 }
@@ -9710,6 +10702,245 @@ const docTemplate = `{
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/settings/apply": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Orchestrator-only push channel: replaces this node's managed layer wholesale (local layer untouched). Idempotent — a bundle whose hash already matches answers unchanged. Unknown keys, orchestrator-only keys and hash mismatches are rejected.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Applies a managed settings bundle",
+                "parameters": [
+                    {
+                        "description": "Managed bundle",
+                        "name": "bundle",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingsSyncRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingsSyncResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/settings/definitions": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the curated definitions: type, default, allow-list, applies_to and requires_restart per key. Static metadata — stored values and effective answers live under /settings/values.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Gets the settings catalog",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingsDefinitionsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/settings/values": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stored overrides plus this node's effective view (value + source + shadowing), drift rows and the node posture block. On the orchestrator: every stored scope (orchestrator/hosts/host:\u003cid\u003e) with the orchestrator's own effective answers. On a host: the managed and local layers with the host's effective answers.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Gets the settings state",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingsValuesResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/settings/values/{key}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Writes the host's LOCAL layer — no scope in the path, it is always \"us\". Orchestrator-managed keys keep winning (marked shadowed_by) and local edits survive every sync. Orchestrator-owned values are written under /orchestrator/settings/values. Body: {\"value\":\"...\"}",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Sets a local setting on this host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalogued setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Override value",
+                        "name": "value",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingValueRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SettingValueResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Drops the host's LOCAL override (the next layer answers: managed, env, config file or catalog default). 404 when no local override was stored.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "Removes a local setting from this host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Catalogued setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorDiagnosticsResponse"
                         }
                     }
                 }
@@ -10453,6 +11684,1474 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/v2/machines/{id}/devices": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns every device of the virtual machine in the normalised v2 shape, plus the boot order and the VM state. Reads come from a live prlctl read, not a cache.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "List virtual machine devices",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceList"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates one device. Body carries the type and exactly one matching sub-object (hdd/cdrom/net/serial/sound); usb has none. hdd needs exactly one of size_mb or image; adding a sound or usb device when one exists returns 409 already_exists. A device added while the VM runs is answered with requires_restart=true.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Add a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Device to add",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceAddRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/machines/{id}/devices/{name}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns one device by its prlctl name (hdd0, cdrom1, net0, serial0, sound0, usb).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Get a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name (hdd0, cdrom1, net0, serial0, sound0, usb)",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDevice"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes one device. image defaults to detach (the device disappears, the file stays). image=destroy also deletes the hdd image file; image=destroy_force skips prlctl safety checks and additionally requires confirm=\u003cdevice name\u003e. Removing the only disk of an offline snapshot is refused by prlctl (409 snapshot_in_use, naming the snapshots); removing a disk referenced by snapshots without force also answers 409 snapshot_in_use rather than corrupting them. ISOs are detached, never deleted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Remove a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "detach",
+                            "destroy",
+                            "destroy_force"
+                        ],
+                        "type": "string",
+                        "description": "detach (default) | destroy | destroy_force — hdd only",
+                        "name": "image",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Must equal the device name when image=destroy_force",
+                        "name": "confirm",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Enables/disables any device or updates the mutable fields of the type matching the name. Growing an hdd (size_mb) requires the VM stopped; shrinking is refused (400). Equal size is reported as no change (400), not a silent no-op.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Update a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDevicePatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/machines/{id}/devices/{name}/connect": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Attaches (connect) or detaches (disconnect) a cdrom or serial device. On a VM that has pending changes prlctl refuses the live switch: 409 restart_required, the change applies at the next boot.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Connect or disconnect a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/machines/{id}/devices/{name}/disconnect": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Attaches (connect) or detaches (disconnect) a cdrom or serial device. On a VM that has pending changes prlctl refuses the live switch: 409 restart_required, the change applies at the next boot.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Machines"
+                ],
+                "summary": "Connect or disconnect a virtual machine device",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/orchestrator/hosts/{id}/machines/{vmId}/devices": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the named host and returns its answer unchanged.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "List virtual machine devices on a host (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "vmId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceList"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the named host; the host's 201 body is returned unchanged.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Add a virtual machine device on a host (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "vmId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Device to add",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceAddRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the named host and returns its answer unchanged.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Get a virtual machine device on a host (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "vmId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDevice"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the named host; image modes and the snapshot_in_use refusal behave exactly as on the host.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Remove a virtual machine device on a host (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "vmId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "detach",
+                            "destroy",
+                            "destroy_force"
+                        ],
+                        "type": "string",
+                        "description": "detach (default) | destroy | destroy_force",
+                        "name": "image",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Must equal the device name when image=destroy_force",
+                        "name": "confirm",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the named host and returns its answer unchanged.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Update a virtual machine device on a host (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "vmId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDevicePatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/connect": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the named host and returns its answer unchanged.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Connect or disconnect a virtual machine device on a host (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "vmId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the named host and returns its answer unchanged.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Connect or disconnect a virtual machine device on a host (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Host ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "vmId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/orchestrator/machines/{id}/devices": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the VM's host and returns its answer unchanged.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "List virtual machine devices (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceList"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the VM's host; the host's 201 body is returned unchanged.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Add a virtual machine device (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Device to add",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceAddRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/orchestrator/machines/{id}/devices/{name}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the VM's host and returns its answer unchanged.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Get a virtual machine device (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDevice"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the VM's host; image modes and the snapshot_in_use refusal behave exactly as on the host.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Remove a virtual machine device (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "detach",
+                            "destroy",
+                            "destroy_force"
+                        ],
+                        "type": "string",
+                        "description": "detach (default) | destroy | destroy_force",
+                        "name": "image",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Must equal the device name when image=destroy_force",
+                        "name": "confirm",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the VM's host and returns its answer unchanged.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Update a virtual machine device (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDevicePatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/orchestrator/machines/{id}/devices/{name}/connect": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the VM's host and returns its answer unchanged.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Connect or disconnect a virtual machine device (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v2/orchestrator/machines/{id}/devices/{name}/disconnect": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards to the VM's host and returns its answer unchanged.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orchestrator"
+                ],
+                "summary": "Connect or disconnect a virtual machine device (orchestrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Machine ID or name",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Device name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.VmDeviceMutationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.OAuthErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.ApiErrorResponse"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -10484,19 +13183,6 @@ const docTemplate = `{
                 "EventTypeSystem": "System-level events",
                 "EventTypeSystemLogs": "System logs events"
             },
-            "x-enum-descriptions": [
-                "Broadcasts to all subscribers",
-                "PDFM-specific events",
-                "System-level events",
-                "System logs events",
-                "Health check events",
-                "Orchestrator events",
-                "Statistics events",
-                "Reverse Proxy events",
-                "Catalog cache events",
-                "Job Manager events",
-                "Auth events (users, roles, claims)"
-            ],
             "x-enum-varnames": [
                 "EventTypeGlobal",
                 "EventTypePDFM",
@@ -10689,55 +13375,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_Parallels_prl-devops-service_models.Advanced": {
-            "type": "object",
-            "properties": {
-                "Public SSH keys synchronization": {
-                    "type": "string"
-                },
-                "Rosetta Linux": {
-                    "type": "string"
-                },
-                "Share host location": {
-                    "type": "string"
-                },
-                "Show developer tools": {
-                    "type": "string"
-                },
-                "Swipe from edges": {
-                    "type": "string"
-                },
-                "VM hostname synchronization": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.CPU": {
-            "type": "object",
-            "properties": {
-                "VT-x": {
-                    "type": "boolean"
-                },
-                "accl": {
-                    "type": "string"
-                },
-                "auto": {
-                    "type": "string"
-                },
-                "cpus": {
-                    "type": "integer"
-                },
-                "hotplug": {
-                    "type": "boolean"
-                },
-                "mode": {
-                    "type": "string"
-                },
-                "type": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_Parallels_prl-devops-service_models.CatalogManager": {
             "type": "object",
             "properties": {
@@ -10925,145 +13562,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_Parallels_prl-devops-service_models.Cdrom0": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
-                "image": {
-                    "type": "string"
-                },
-                "port": {
-                    "type": "string"
-                },
-                "state": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Coherence": {
-            "type": "object",
-            "properties": {
-                "Auto-switch to full screen": {
-                    "type": "string"
-                },
-                "Disable aero": {
-                    "type": "string"
-                },
-                "Hide minimized windows": {
-                    "type": "string"
-                },
-                "Show Windows systray in Mac menu": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Expiration": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Fullscreen": {
-            "type": "object",
-            "properties": {
-                "Activate spaces on click": {
-                    "type": "string"
-                },
-                "Gamma control": {
-                    "type": "string"
-                },
-                "Optimize for games": {
-                    "type": "string"
-                },
-                "Scale view mode": {
-                    "type": "string"
-                },
-                "Use all displays": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.GuestSharedFolders": {
-            "type": "object",
-            "properties": {
-                "Automount": {
-                    "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.GuestTools": {
-            "type": "object",
-            "properties": {
-                "state": {
-                    "type": "string"
-                },
-                "version": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Hardware": {
-            "type": "object",
-            "properties": {
-                "cdrom0": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Cdrom0"
-                },
-                "cpu": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.CPU"
-                },
-                "hdd0": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Hdd0"
-                },
-                "memory": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Memory"
-                },
-                "memory_quota": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.MemoryQuota"
-                },
-                "net0": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Net0"
-                },
-                "sound0": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Sound0"
-                },
-                "usb": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Expiration"
-                },
-                "video": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Video"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Hdd0": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
-                "image": {
-                    "type": "string"
-                },
-                "online-compact": {
-                    "type": "string"
-                },
-                "port": {
-                    "type": "string"
-                },
-                "size": {
-                    "type": "string"
-                },
-                "type": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_Parallels_prl-devops-service_models.HostResourceItem": {
             "type": "object",
             "properties": {
@@ -11170,28 +13668,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_Parallels_prl-devops-service_models.Memory": {
-            "type": "object",
-            "properties": {
-                "auto": {
-                    "type": "string"
-                },
-                "hotplug": {
-                    "type": "boolean"
-                },
-                "size": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.MemoryQuota": {
-            "type": "object",
-            "properties": {
-                "auto": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_Parallels_prl-devops-service_models.MinimumSpecRequirement": {
             "type": "object",
             "properties": {
@@ -11203,278 +13679,6 @@ const docTemplate = `{
                 },
                 "memory": {
                     "type": "integer"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.MiscellaneousSharing": {
-            "type": "object",
-            "properties": {
-                "Shared clipboard": {
-                    "type": "string"
-                },
-                "Shared cloud": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Modality": {
-            "type": "object",
-            "properties": {
-                "Capture mouse clicks": {
-                    "type": "string"
-                },
-                "Opacity (percentage)": {
-                    "type": "integer"
-                },
-                "Show on all spaces": {
-                    "type": "string"
-                },
-                "Stay on top": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.MouseAndKeyboard": {
-            "type": "object",
-            "properties": {
-                "Keyboard optimization mode": {
-                    "type": "string"
-                },
-                "Smart mouse optimized for games": {
-                    "type": "string"
-                },
-                "Smooth scrolling": {
-                    "type": "string"
-                },
-                "Sticky mouse": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Net0": {
-            "type": "object",
-            "properties": {
-                "card": {
-                    "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "mac": {
-                    "type": "string"
-                },
-                "type": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Optimization": {
-            "type": "object",
-            "properties": {
-                "Adaptive hypervisor": {
-                    "type": "string"
-                },
-                "Auto compress virtual disks": {
-                    "type": "string"
-                },
-                "Disabled Windows logo": {
-                    "type": "string"
-                },
-                "Faster virtual machine": {
-                    "type": "string"
-                },
-                "Hypervisor type": {
-                    "type": "string"
-                },
-                "Longer battery life": {
-                    "type": "string"
-                },
-                "Nested virtualization": {
-                    "type": "string"
-                },
-                "PMU virtualization": {
-                    "type": "string"
-                },
-                "Resource quota": {
-                    "type": "string"
-                },
-                "Show battery status": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.ParallelsVM": {
-            "type": "object",
-            "properties": {
-                "Advanced": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Advanced"
-                },
-                "Allow select boot device": {
-                    "type": "string"
-                },
-                "BIOS type": {
-                    "type": "string"
-                },
-                "Boot order": {
-                    "type": "string"
-                },
-                "Coherence": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Coherence"
-                },
-                "Description": {
-                    "type": "string"
-                },
-                "EFI Secure boot": {
-                    "type": "string"
-                },
-                "Expiration": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Expiration"
-                },
-                "External boot device": {
-                    "type": "string"
-                },
-                "Fullscreen": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Fullscreen"
-                },
-                "Guest Shared Folders": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.GuestSharedFolders"
-                },
-                "GuestTools": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.GuestTools"
-                },
-                "Hardware": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Hardware"
-                },
-                "Home": {
-                    "type": "string"
-                },
-                "Home path": {
-                    "type": "string"
-                },
-                "Host Shared Folders": {
-                    "type": "object",
-                    "additionalProperties": true
-                },
-                "Host defined sharing": {
-                    "type": "string"
-                },
-                "ID": {
-                    "type": "string"
-                },
-                "Miscellaneous Sharing": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.MiscellaneousSharing"
-                },
-                "Modality": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Modality"
-                },
-                "Mouse and Keyboard": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.MouseAndKeyboard"
-                },
-                "Name": {
-                    "type": "string"
-                },
-                "Network": {
-                    "$ref": "#/definitions/models.NetworkInformation"
-                },
-                "OS": {
-                    "type": "string"
-                },
-                "Optimization": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Optimization"
-                },
-                "Print Management": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.PrintManagement"
-                },
-                "Restore Image": {
-                    "type": "string"
-                },
-                "SMBIOS settings": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.SMBIOSSettings"
-                },
-                "Security": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Security"
-                },
-                "Shared Applications": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.SharedApplications"
-                },
-                "Shared Profile": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Expiration"
-                },
-                "Smart Guard": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.Expiration"
-                },
-                "SmartMount": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.SmartMount"
-                },
-                "Startup and Shutdown": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.StartupAndShutdown"
-                },
-                "State": {
-                    "type": "string"
-                },
-                "Template": {
-                    "type": "string"
-                },
-                "Time Synchronization": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.TimeSynchronization"
-                },
-                "Travel mode": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.TravelMode"
-                },
-                "Type": {
-                    "type": "string"
-                },
-                "USB and Bluetooth": {
-                    "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.USBAndBluetooth"
-                },
-                "Uptime": {
-                    "type": "string"
-                },
-                "host": {
-                    "type": "string"
-                },
-                "host_external_ip_address": {
-                    "type": "string"
-                },
-                "host_id": {
-                    "type": "string"
-                },
-                "host_name": {
-                    "type": "string"
-                },
-                "host_state": {
-                    "type": "string"
-                },
-                "host_url": {
-                    "type": "string"
-                },
-                "internal_ip_address": {
-                    "type": "string"
-                },
-                "ip_status": {
-                    "description": "\"\", pending, resolving, resolved, failed",
-                    "type": "string"
-                },
-                "ip_status_detail": {
-                    "description": "human-readable detail for the status",
-                    "type": "string"
-                },
-                "user": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.PrintManagement": {
-            "type": "object",
-            "properties": {
-                "Show host printer UI": {
-                    "type": "string"
-                },
-                "Synchronize default printer": {
-                    "type": "string"
-                },
-                "Synchronize with host printers": {
-                    "type": "string"
                 }
             }
         },
@@ -11648,183 +13852,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_Parallels_prl-devops-service_models.SMBIOSSettings": {
-            "type": "object",
-            "properties": {
-                "BIOS Version": {
-                    "type": "string"
-                },
-                "Board Manufacturer": {
-                    "type": "string"
-                },
-                "System serial number": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Security": {
-            "type": "object",
-            "properties": {
-                "Archived": {
-                    "type": "string"
-                },
-                "Configuration is locked": {
-                    "type": "string"
-                },
-                "Custom password protection": {
-                    "type": "string"
-                },
-                "Encrypted": {
-                    "type": "string"
-                },
-                "Packed": {
-                    "type": "string"
-                },
-                "Protected": {
-                    "type": "string"
-                },
-                "TPM enabled": {
-                    "type": "string"
-                },
-                "TPM type": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.SharedApplications": {
-            "type": "object",
-            "properties": {
-                "Bounce dock icon when app flashes": {
-                    "type": "string"
-                },
-                "Guest-to-host apps sharing": {
-                    "type": "string"
-                },
-                "Host-to-guest apps sharing": {
-                    "type": "string"
-                },
-                "Show guest apps folder in Dock": {
-                    "type": "string"
-                },
-                "Show guest notifications": {
-                    "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.SmartMount": {
-            "type": "object",
-            "properties": {
-                "CD/DVD drives": {
-                    "type": "string"
-                },
-                "Network shares": {
-                    "type": "string"
-                },
-                "Removable drives": {
-                    "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.Sound0": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
-                "mixer": {
-                    "type": "string"
-                },
-                "output": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.StartupAndShutdown": {
-            "type": "object",
-            "properties": {
-                "Autostart": {
-                    "type": "string"
-                },
-                "Autostart delay": {
-                    "type": "integer"
-                },
-                "Autostop": {
-                    "type": "string"
-                },
-                "On shutdown": {
-                    "type": "string"
-                },
-                "On window close": {
-                    "type": "string"
-                },
-                "Pause idle": {
-                    "type": "string"
-                },
-                "Startup view": {
-                    "type": "string"
-                },
-                "Undo disks": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.TimeSynchronization": {
-            "type": "object",
-            "properties": {
-                "Interval (in seconds)": {
-                    "type": "integer"
-                },
-                "Smart mode": {
-                    "type": "string"
-                },
-                "Timezone synchronization disabled": {
-                    "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.TravelMode": {
-            "type": "object",
-            "properties": {
-                "Enter condition": {
-                    "type": "string"
-                },
-                "Enter threshold": {
-                    "type": "integer"
-                },
-                "Quit condition": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Parallels_prl-devops-service_models.USBAndBluetooth": {
-            "type": "object",
-            "properties": {
-                "Automatic sharing bluetooth": {
-                    "type": "string"
-                },
-                "Automatic sharing cameras": {
-                    "type": "string"
-                },
-                "Automatic sharing gamepads": {
-                    "type": "string"
-                },
-                "Automatic sharing smart cards": {
-                    "type": "string"
-                },
-                "Support USB 3.0": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_Parallels_prl-devops-service_models.UserConfigValueType": {
             "type": "string",
             "enum": [
@@ -11869,31 +13896,25 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_Parallels_prl-devops-service_models.Video": {
+        "models.Advanced": {
             "type": "object",
             "properties": {
-                "3d-acceleration": {
+                "Public SSH keys synchronization": {
                     "type": "string"
                 },
-                "adapter-type": {
+                "Rosetta Linux": {
                     "type": "string"
                 },
-                "automatic-video-memory": {
+                "Share host location": {
                     "type": "string"
                 },
-                "high-resolution": {
+                "Show developer tools": {
                     "type": "string"
                 },
-                "high-resolution-in-guest": {
+                "Swipe from edges": {
                     "type": "string"
                 },
-                "native-scaling-in-guest": {
-                    "type": "string"
-                },
-                "size": {
-                    "type": "string"
-                },
-                "vertical-sync": {
+                "VM hostname synchronization": {
                     "type": "string"
                 }
             }
@@ -12070,6 +14091,45 @@ const docTemplate = `{
                 }
             }
         },
+        "models.AppliedKey": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "example": "tls.certificate"
+                },
+                "tier": {
+                    "type": "string",
+                    "example": "1"
+                }
+            }
+        },
+        "models.CPU": {
+            "type": "object",
+            "properties": {
+                "VT-x": {
+                    "type": "boolean"
+                },
+                "accl": {
+                    "type": "string"
+                },
+                "auto": {
+                    "type": "string"
+                },
+                "cpus": {
+                    "type": "integer"
+                },
+                "hotplug": {
+                    "type": "boolean"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "models.CatalogCacheConfig": {
             "type": "object",
             "properties": {
@@ -12137,11 +14197,22 @@ const docTemplate = `{
                 "host_id": {
                     "type": "string"
                 },
+                "machine_name": {
+                    "description": "MachineName optionally names the VM the caller intends to create. With it\nthe pre-flight reports the same vm_name collision the create would refuse\non; without it the name check is simply not evaluated, as before.",
+                    "type": "string"
+                },
                 "owner": {
                     "type": "string"
                 },
                 "requirements": {
                     "$ref": "#/definitions/models.MachineRequirements"
+                },
+                "target_tags": {
+                    "description": "TargetTags mirrors the create request's hard host-tag placement\nconstraint: only hosts carrying ALL listed tags (case-insensitive)\npass the host_tags check. Absent means no tag constraint.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "version": {
                     "type": "string"
@@ -12233,6 +14304,55 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.ApiUser"
                     }
+                }
+            }
+        },
+        "models.Coherence": {
+            "type": "object",
+            "properties": {
+                "Auto-switch to full screen": {
+                    "type": "string"
+                },
+                "Disable aero": {
+                    "type": "string"
+                },
+                "Hide minimized windows": {
+                    "type": "string"
+                },
+                "Show Windows systray in Mac menu": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ConfigReloadResponse": {
+            "type": "object",
+            "properties": {
+                "applied": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.AppliedKey"
+                    }
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "needs_process_restart": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.NeedsProcessRestart"
+                    }
+                },
+                "soft_restarted": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tls": {
+                    "$ref": "#/definitions/models.TlsCertificateStatus"
                 }
             }
         },
@@ -12469,6 +14589,13 @@ const docTemplate = `{
                 "start_on_create": {
                     "type": "boolean"
                 },
+                "target_tags": {
+                    "description": "TargetTags is a hard placement constraint: when present, only hosts that\ncarry ALL the listed host tags (case-insensitive exact match) are\neligible for placement and the pre-flight check. Absent or empty means\nno tag constraint. Unlike SelectionTags (legacy OR semantics: a host\nmatching at least one tag survives), every entry must match.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "vagrant_box": {
                     "$ref": "#/definitions/models.CreateVagrantMachineRequest"
                 }
@@ -12627,6 +14754,25 @@ const docTemplate = `{
                 }
             }
         },
+        "models.DrainRequest": {
+            "type": "object",
+            "properties": {
+                "timeout_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.DrainResponse": {
+            "type": "object",
+            "properties": {
+                "running_jobs": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
         "models.EventClientInfo": {
             "type": "object",
             "properties": {
@@ -12705,6 +14851,76 @@ const docTemplate = `{
                 "uptime": {
                     "description": "Human-readable uptime",
                     "type": "string"
+                }
+            }
+        },
+        "models.Expiration": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.Fullscreen": {
+            "type": "object",
+            "properties": {
+                "Activate spaces on click": {
+                    "type": "string"
+                },
+                "Gamma control": {
+                    "type": "string"
+                },
+                "Optimize for games": {
+                    "type": "string"
+                },
+                "Scale view mode": {
+                    "type": "string"
+                },
+                "Use all displays": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.GuestSharedFolders": {
+            "type": "object",
+            "properties": {
+                "Automount": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.GuestTools": {
+            "type": "object",
+            "properties": {
+                "state": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.Hardware": {
+            "type": "object",
+            "properties": {
+                "cpu": {
+                    "$ref": "#/definitions/models.CPU"
+                },
+                "memory": {
+                    "$ref": "#/definitions/models.Memory"
+                },
+                "memory_quota": {
+                    "$ref": "#/definitions/models.MemoryQuota"
+                },
+                "usb": {
+                    "$ref": "#/definitions/models.Expiration"
+                },
+                "video": {
+                    "$ref": "#/definitions/models.Video"
                 }
             }
         },
@@ -13101,6 +15317,84 @@ const docTemplate = `{
                 }
             }
         },
+        "models.Memory": {
+            "type": "object",
+            "properties": {
+                "auto": {
+                    "type": "string"
+                },
+                "hotplug": {
+                    "type": "boolean"
+                },
+                "size": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.MemoryQuota": {
+            "type": "object",
+            "properties": {
+                "auto": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.MiscellaneousSharing": {
+            "type": "object",
+            "properties": {
+                "Shared clipboard": {
+                    "type": "string"
+                },
+                "Shared cloud": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.Modality": {
+            "type": "object",
+            "properties": {
+                "Capture mouse clicks": {
+                    "type": "string"
+                },
+                "Opacity (percentage)": {
+                    "type": "integer"
+                },
+                "Show on all spaces": {
+                    "type": "string"
+                },
+                "Stay on top": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.MouseAndKeyboard": {
+            "type": "object",
+            "properties": {
+                "Keyboard optimization mode": {
+                    "type": "string"
+                },
+                "Smart mouse optimized for games": {
+                    "type": "string"
+                },
+                "Smooth scrolling": {
+                    "type": "string"
+                },
+                "Sticky mouse": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.NeedsProcessRestart": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
         "models.NetworkInformation": {
             "type": "object",
             "properties": {
@@ -13162,7 +15456,6 @@ const docTemplate = `{
         },
         "models.OAuthErrorType": {
             "type": "integer",
-            "format": "int64",
             "enum": [
                 0,
                 1,
@@ -13193,6 +15486,41 @@ const docTemplate = `{
                 "OAuthUserBlocked",
                 "UnknownError"
             ]
+        },
+        "models.Optimization": {
+            "type": "object",
+            "properties": {
+                "Adaptive hypervisor": {
+                    "type": "string"
+                },
+                "Auto compress virtual disks": {
+                    "type": "string"
+                },
+                "Disabled Windows logo": {
+                    "type": "string"
+                },
+                "Faster virtual machine": {
+                    "type": "string"
+                },
+                "Hypervisor type": {
+                    "type": "string"
+                },
+                "Longer battery life": {
+                    "type": "string"
+                },
+                "Nested virtualization": {
+                    "type": "string"
+                },
+                "PMU virtualization": {
+                    "type": "string"
+                },
+                "Resource quota": {
+                    "type": "string"
+                },
+                "Show battery status": {
+                    "type": "string"
+                }
+            }
         },
         "models.OrchestratorAuthentication": {
             "type": "object",
@@ -13342,6 +15670,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/github_com_Parallels_prl-devops-service_models.ReverseProxyHost"
                     }
                 },
+                "sql_database_type": {
+                    "description": "SqlDatabaseType is the live SQL engine reported by the host\n(\"sqlite\" | \"postgres\"); absent when the host runs the legacy JSON store.",
+                    "type": "string"
+                },
                 "state": {
                     "type": "string"
                 },
@@ -13373,6 +15705,13 @@ const docTemplate = `{
                 },
                 "schema": {
                     "type": "string"
+                },
+                "tags": {
+                    "description": "Tags replaces the host's placement tags when provided: absent/null\nleaves them untouched, an empty array clears them. Entries are trimmed\nand deduplicated (case-insensitive, first spelling wins) at validation.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -13475,6 +15814,181 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ParallelsVM": {
+            "type": "object",
+            "properties": {
+                "Advanced": {
+                    "$ref": "#/definitions/models.Advanced"
+                },
+                "Allow select boot device": {
+                    "type": "string"
+                },
+                "BIOS type": {
+                    "type": "string"
+                },
+                "Boot order": {
+                    "type": "string"
+                },
+                "Coherence": {
+                    "$ref": "#/definitions/models.Coherence"
+                },
+                "Description": {
+                    "type": "string"
+                },
+                "EFI Secure boot": {
+                    "type": "string"
+                },
+                "Expiration": {
+                    "$ref": "#/definitions/models.Expiration"
+                },
+                "External boot device": {
+                    "type": "string"
+                },
+                "Fullscreen": {
+                    "$ref": "#/definitions/models.Fullscreen"
+                },
+                "Guest Shared Folders": {
+                    "$ref": "#/definitions/models.GuestSharedFolders"
+                },
+                "GuestTools": {
+                    "$ref": "#/definitions/models.GuestTools"
+                },
+                "Hardware": {
+                    "$ref": "#/definitions/models.Hardware"
+                },
+                "Home": {
+                    "type": "string"
+                },
+                "Home path": {
+                    "type": "string"
+                },
+                "Host Shared Folders": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "Host defined sharing": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Miscellaneous Sharing": {
+                    "$ref": "#/definitions/models.MiscellaneousSharing"
+                },
+                "Modality": {
+                    "$ref": "#/definitions/models.Modality"
+                },
+                "Mouse and Keyboard": {
+                    "$ref": "#/definitions/models.MouseAndKeyboard"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Network": {
+                    "$ref": "#/definitions/models.NetworkInformation"
+                },
+                "OS": {
+                    "type": "string"
+                },
+                "Optimization": {
+                    "$ref": "#/definitions/models.Optimization"
+                },
+                "Print Management": {
+                    "$ref": "#/definitions/models.PrintManagement"
+                },
+                "Restore Image": {
+                    "type": "string"
+                },
+                "SMBIOS settings": {
+                    "$ref": "#/definitions/models.SMBIOSSettings"
+                },
+                "Security": {
+                    "$ref": "#/definitions/models.Security"
+                },
+                "Shared Applications": {
+                    "$ref": "#/definitions/models.SharedApplications"
+                },
+                "Shared Profile": {
+                    "$ref": "#/definitions/models.Expiration"
+                },
+                "Smart Guard": {
+                    "$ref": "#/definitions/models.Expiration"
+                },
+                "SmartMount": {
+                    "$ref": "#/definitions/models.SmartMount"
+                },
+                "Startup and Shutdown": {
+                    "$ref": "#/definitions/models.StartupAndShutdown"
+                },
+                "State": {
+                    "type": "string"
+                },
+                "Template": {
+                    "type": "string"
+                },
+                "Time Synchronization": {
+                    "$ref": "#/definitions/models.TimeSynchronization"
+                },
+                "Travel mode": {
+                    "$ref": "#/definitions/models.TravelMode"
+                },
+                "Type": {
+                    "type": "string"
+                },
+                "USB and Bluetooth": {
+                    "$ref": "#/definitions/models.USBAndBluetooth"
+                },
+                "Uptime": {
+                    "type": "string"
+                },
+                "host": {
+                    "type": "string"
+                },
+                "host_external_ip_address": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_name": {
+                    "type": "string"
+                },
+                "host_state": {
+                    "type": "string"
+                },
+                "host_url": {
+                    "type": "string"
+                },
+                "internal_ip_address": {
+                    "type": "string"
+                },
+                "ip_status": {
+                    "description": "\"\", pending, resolving, resolved, failed",
+                    "type": "string"
+                },
+                "ip_status_detail": {
+                    "description": "human-readable detail for the status",
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PrintManagement": {
+            "type": "object",
+            "properties": {
+                "Show host printer UI": {
+                    "type": "string"
+                },
+                "Synchronize default printer": {
+                    "type": "string"
+                },
+                "Synchronize with host printers": {
                     "type": "string"
                 }
             }
@@ -13640,6 +16154,23 @@ const docTemplate = `{
                 }
             }
         },
+        "models.RemovedDevice": {
+            "type": "object",
+            "properties": {
+                "image": {
+                    "type": "string"
+                },
+                "image_deleted": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "models.RenameVirtualMachineRequest": {
             "type": "object",
             "properties": {
@@ -13667,7 +16198,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "name": {
-                    "description": "host_state | architecture | cpu | memory | disk | vm_count | macos_inventory | macos_capacity",
+                    "description": "host_tags | host_state | architecture | cpu | memory | disk | vm_count | macos_inventory | macos_capacity",
                     "type": "string"
                 },
                 "passed": {
@@ -13882,6 +16413,49 @@ const docTemplate = `{
                 }
             }
         },
+        "models.SMBIOSSettings": {
+            "type": "object",
+            "properties": {
+                "BIOS Version": {
+                    "type": "string"
+                },
+                "Board Manufacturer": {
+                    "type": "string"
+                },
+                "System serial number": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.Security": {
+            "type": "object",
+            "properties": {
+                "Archived": {
+                    "type": "string"
+                },
+                "Configuration is locked": {
+                    "type": "string"
+                },
+                "Custom password protection": {
+                    "type": "string"
+                },
+                "Encrypted": {
+                    "type": "string"
+                },
+                "Packed": {
+                    "type": "string"
+                },
+                "Protected": {
+                    "type": "string"
+                },
+                "TPM enabled": {
+                    "type": "string"
+                },
+                "TPM type": {
+                    "type": "string"
+                }
+            }
+        },
         "models.ServiceHealthCheck": {
             "type": "object",
             "properties": {
@@ -13895,6 +16469,372 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SettingDefinitionResponse": {
+            "type": "object",
+            "properties": {
+                "applies_to": {
+                    "type": "string"
+                },
+                "default_value": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "requires_restart": {
+                    "type": "boolean"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "valid_values": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SettingEffectiveEntry": {
+            "type": "object",
+            "properties": {
+                "applies_to": {
+                    "type": "string"
+                },
+                "default_value": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "effective": {
+                    "type": "string"
+                },
+                "host_value": {
+                    "type": "string"
+                },
+                "hosts_value": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "local_value": {
+                    "type": "string"
+                },
+                "managed_value": {
+                    "type": "string"
+                },
+                "node_value": {
+                    "description": "NodeValue is the override addressed to this replica alone\n(scope \"node:\u003cmachine-id\u003e\"). Only the orchestrator view carries it.",
+                    "type": "string"
+                },
+                "orchestrator_value": {
+                    "type": "string"
+                },
+                "requires_restart": {
+                    "type": "boolean"
+                },
+                "shadowed_by": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "valid_values": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SettingSyncStateResponse": {
+            "type": "object",
+            "properties": {
+                "content_hash": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_name": {
+                    "type": "string"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_synced_at": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SettingValueRequest": {
+            "type": "object",
+            "properties": {
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SettingValueResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SettingsDefinitionsResponse": {
+            "type": "object",
+            "properties": {
+                "definitions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SettingDefinitionResponse"
+                    }
+                }
+            }
+        },
+        "models.SettingsHostValuesResponse": {
+            "type": "object",
+            "properties": {
+                "bundle": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "content_hash": {
+                    "type": "string"
+                },
+                "effective": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SettingEffectiveEntry"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_name": {
+                    "type": "string"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_synced_at": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SettingsNodeInfo": {
+            "type": "object",
+            "properties": {
+                "managed": {
+                    "type": "boolean"
+                },
+                "managed_hash": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.SettingsSyncRequest": {
+            "type": "object",
+            "properties": {
+                "hash": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "values": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "models.SettingsSyncResponse": {
+            "type": "object",
+            "properties": {
+                "applied_count": {
+                    "type": "integer"
+                },
+                "applied_revision": {
+                    "type": "integer"
+                },
+                "hash": {
+                    "type": "string"
+                },
+                "unchanged": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.SettingsSyncResult": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_name": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "unchanged": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.SettingsSyncTargetRequest": {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SettingsValuesResponse": {
+            "type": "object",
+            "properties": {
+                "effective": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SettingEffectiveEntry"
+                    }
+                },
+                "node": {
+                    "$ref": "#/definitions/models.SettingsNodeInfo"
+                },
+                "sync": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SettingSyncStateResponse"
+                    }
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SettingValueResponse"
+                    }
+                }
+            }
+        },
+        "models.SharedApplications": {
+            "type": "object",
+            "properties": {
+                "Bounce dock icon when app flashes": {
+                    "type": "string"
+                },
+                "Guest-to-host apps sharing": {
+                    "type": "string"
+                },
+                "Host-to-guest apps sharing": {
+                    "type": "string"
+                },
+                "Show guest apps folder in Dock": {
+                    "type": "string"
+                },
+                "Show guest notifications": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.SmartMount": {
+            "type": "object",
+            "properties": {
+                "CD/DVD drives": {
+                    "type": "string"
+                },
+                "Network shares": {
+                    "type": "string"
+                },
+                "Removable drives": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.StartupAndShutdown": {
+            "type": "object",
+            "properties": {
+                "Autostart": {
+                    "type": "string"
+                },
+                "Autostart delay": {
+                    "type": "integer"
+                },
+                "Autostop": {
+                    "type": "string"
+                },
+                "On shutdown": {
+                    "type": "string"
+                },
+                "On window close": {
+                    "type": "string"
+                },
+                "Pause idle": {
+                    "type": "string"
+                },
+                "Startup view": {
+                    "type": "string"
+                },
+                "Undo disks": {
                     "type": "string"
                 }
             }
@@ -13987,11 +16927,19 @@ const docTemplate = `{
                 "mac_vm_inventory_complete": {
                     "type": "boolean"
                 },
+                "machine_id": {
+                    "description": "MachineID is the stable identifier of this machine that its identity is\nderived from: the hardware UUID where the platform publishes one, the\nhostname where it does not. It is also the key an operator must use to\ngive *this* replica an identity of its own through the settings service\n(scope \"node:\u003cmachine_id\u003e\"), which is why it is reported next to the\nidentity rather than left to be guessed. Neither is a secret: the same\nvalue is what telemetry reports as hardware_id.",
+                    "type": "string"
+                },
                 "max_vms_per_host": {
                     "description": "MaxVmsPerHost is the hard VM count limit configured on this host (0 = none).\nMaxVmsPerHostMode selects the counted set: \"any\" (TotalVms) or \"running\"\n(RunningVms). TotalVms counts every VM registered on the host, RunningVms the\nones occupying a hypervisor slot, PendingVms the creates/starts in flight.",
                     "type": "integer"
                 },
                 "max_vms_per_host_mode": {
+                    "type": "string"
+                },
+                "orchestrator_node_id": {
+                    "description": "OrchestratorNodeID is this replica's identity — what reservations and\njobs.owner_node are stamped with. Orchestrator nodes only.",
                     "type": "string"
                 },
                 "os_name": {
@@ -14006,8 +16954,15 @@ const docTemplate = `{
                 "parallels_desktop_version": {
                     "type": "string"
                 },
+                "pending_cpu": {
+                    "description": "PendingCpu and PendingMemory are what the creates in flight on this host have\nbeen admitted for and have not put on the hypervisor yet. They are additive: a\nhost without the CPU/memory admission gate publishes nothing, and the\norchestrator combines them with its own reservations by max(), never by summing.",
+                    "type": "integer"
+                },
                 "pending_mac_vms": {
                     "type": "integer"
+                },
+                "pending_memory": {
+                    "type": "number"
                 },
                 "pending_vms": {
                     "type": "integer"
@@ -14017,6 +16972,10 @@ const docTemplate = `{
                 },
                 "running_vms": {
                     "type": "integer"
+                },
+                "sql_database_type": {
+                    "description": "SqlDatabaseType is the live SQL engine (\"sqlite\" | \"postgres\");\nempty means the legacy JSON store is in use (no sql_database module).",
+                    "type": "string"
                 },
                 "system_reserved": {
                     "$ref": "#/definitions/models.SystemUsageItem"
@@ -14035,6 +16994,106 @@ const docTemplate = `{
                 },
                 "total_vms": {
                     "type": "integer"
+                }
+            }
+        },
+        "models.TimeSynchronization": {
+            "type": "object",
+            "properties": {
+                "Interval (in seconds)": {
+                    "type": "integer"
+                },
+                "Smart mode": {
+                    "type": "string"
+                },
+                "Timezone synchronization disabled": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.TlsCertificateStatus": {
+            "type": "object",
+            "properties": {
+                "days_left": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "issuer": {
+                    "type": "string",
+                    "example": "Example CA"
+                },
+                "last_reload_at": {
+                    "type": "string"
+                },
+                "last_reload_error": {
+                    "type": "string"
+                },
+                "not_after": {
+                    "type": "string"
+                },
+                "not_before": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string",
+                    "example": "1234567890"
+                },
+                "source": {
+                    "type": "string",
+                    "example": "file"
+                },
+                "subject": {
+                    "type": "string",
+                    "example": "host.example.com"
+                }
+            }
+        },
+        "models.TlsReloadRequest": {
+            "type": "object",
+            "properties": {
+                "dry_run": {
+                    "type": "boolean"
+                },
+                "scope": {
+                    "type": "string",
+                    "example": "tls"
+                }
+            }
+        },
+        "models.TravelMode": {
+            "type": "object",
+            "properties": {
+                "Enter condition": {
+                    "type": "string"
+                },
+                "Enter threshold": {
+                    "type": "integer"
+                },
+                "Quit condition": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.USBAndBluetooth": {
+            "type": "object",
+            "properties": {
+                "Automatic sharing bluetooth": {
+                    "type": "string"
+                },
+                "Automatic sharing cameras": {
+                    "type": "string"
+                },
+                "Automatic sharing gamepads": {
+                    "type": "string"
+                },
+                "Automatic sharing smart cards": {
+                    "type": "string"
+                },
+                "Support USB 3.0": {
+                    "type": "string"
                 }
             }
         },
@@ -14271,6 +17330,35 @@ const docTemplate = `{
             "properties": {
                 "valid": {
                     "type": "boolean"
+                }
+            }
+        },
+        "models.Video": {
+            "type": "object",
+            "properties": {
+                "3d-acceleration": {
+                    "type": "string"
+                },
+                "adapter-type": {
+                    "type": "string"
+                },
+                "automatic-video-memory": {
+                    "type": "string"
+                },
+                "high-resolution": {
+                    "type": "string"
+                },
+                "high-resolution-in-guest": {
+                    "type": "string"
+                },
+                "native-scaling-in-guest": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "string"
+                },
+                "vertical-sync": {
+                    "type": "string"
                 }
             }
         },
@@ -14514,6 +17602,320 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "models.VmDevice": {
+            "type": "object",
+            "properties": {
+                "adapter_type": {
+                    "description": "net (read back as ` + "`" + `card` + "`" + `)",
+                    "type": "string"
+                },
+                "disk_type": {
+                    "description": "hdd: expand|plain",
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "image": {
+                    "description": "hdd, cdrom, fdd",
+                    "type": "string"
+                },
+                "input": {
+                    "description": "sound",
+                    "type": "string"
+                },
+                "mac": {
+                    "description": "net",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "net_type": {
+                    "description": "net: shared|bridged|host_only",
+                    "type": "string"
+                },
+                "online_compact": {
+                    "description": "hdd",
+                    "type": "boolean"
+                },
+                "output": {
+                    "description": "serial, sound",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "hdd, cdrom, fdd",
+                    "type": "string"
+                },
+                "size_mb": {
+                    "description": "hdd",
+                    "type": "integer"
+                },
+                "socket": {
+                    "description": "serial",
+                    "type": "string"
+                },
+                "socket_mode": {
+                    "description": "serial",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "hdd (only when pending), cdrom, serial, fdd",
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceAddRequest": {
+            "type": "object",
+            "properties": {
+                "cdrom": {
+                    "$ref": "#/definitions/models.VmDeviceCdromAdd"
+                },
+                "hdd": {
+                    "$ref": "#/definitions/models.VmDeviceHddAdd"
+                },
+                "net": {
+                    "$ref": "#/definitions/models.VmDeviceNetAdd"
+                },
+                "serial": {
+                    "$ref": "#/definitions/models.VmDeviceSerialAdd"
+                },
+                "sound": {
+                    "$ref": "#/definitions/models.VmDeviceSoundAdd"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceCdromAdd": {
+            "type": "object",
+            "properties": {
+                "iface": {
+                    "description": "ide|scsi|sata",
+                    "type": "string"
+                },
+                "image": {
+                    "description": "required",
+                    "type": "string"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "subtype": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceHddAdd": {
+            "type": "object",
+            "properties": {
+                "alloc_policy": {
+                    "description": "prealloc|sparse",
+                    "type": "string"
+                },
+                "disk_type": {
+                    "description": "expand|plain",
+                    "type": "string"
+                },
+                "iface": {
+                    "description": "ide|scsi|sata|nvme",
+                    "type": "string"
+                },
+                "image": {
+                    "type": "string"
+                },
+                "online_compact": {
+                    "type": "boolean"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "size_mb": {
+                    "type": "integer"
+                },
+                "split": {
+                    "type": "boolean"
+                },
+                "subtype": {
+                    "description": "buslogic|lsi-spi|lsi-sas",
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceHddPatch": {
+            "type": "object",
+            "properties": {
+                "no_fs_resize": {
+                    "type": "boolean"
+                },
+                "online_compact": {
+                    "type": "boolean"
+                },
+                "size_mb": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.VmDeviceList": {
+            "type": "object",
+            "properties": {
+                "boot_order": {
+                    "type": "string"
+                },
+                "devices": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.VmDevice"
+                    }
+                },
+                "vm_state": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceMutationResponse": {
+            "type": "object",
+            "properties": {
+                "boot_order": {
+                    "type": "string"
+                },
+                "device": {
+                    "$ref": "#/definitions/models.VmDevice"
+                },
+                "operation": {
+                    "type": "string"
+                },
+                "removed": {
+                    "$ref": "#/definitions/models.RemovedDevice"
+                },
+                "requires_restart": {
+                    "type": "boolean"
+                },
+                "vm_id": {
+                    "type": "string"
+                },
+                "vm_state": {
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "models.VmDeviceNetAdd": {
+            "type": "object",
+            "properties": {
+                "adapter_type": {
+                    "type": "string"
+                },
+                "iface": {
+                    "type": "string"
+                },
+                "mac": {
+                    "description": "auto|address",
+                    "type": "string"
+                },
+                "net_type": {
+                    "description": "required: shared|bridged|host_only",
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceNetPatch": {
+            "type": "object",
+            "properties": {
+                "adapter_type": {
+                    "type": "string"
+                },
+                "iface": {
+                    "type": "string"
+                },
+                "mac": {
+                    "type": "string"
+                },
+                "net_type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDevicePatchRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "hdd": {
+                    "$ref": "#/definitions/models.VmDeviceHddPatch"
+                },
+                "net": {
+                    "$ref": "#/definitions/models.VmDeviceNetPatch"
+                },
+                "serial": {
+                    "$ref": "#/definitions/models.VmDeviceSerialPatch"
+                },
+                "sound": {
+                    "$ref": "#/definitions/models.VmDeviceSoundPatch"
+                }
+            }
+        },
+        "models.VmDeviceSerialAdd": {
+            "type": "object",
+            "properties": {
+                "output": {
+                    "type": "string"
+                },
+                "socket": {
+                    "type": "string"
+                },
+                "socket_mode": {
+                    "description": "server|client, only with socket",
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceSerialPatch": {
+            "type": "object",
+            "properties": {
+                "output": {
+                    "type": "string"
+                },
+                "socket": {
+                    "type": "string"
+                },
+                "socket_mode": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceSoundAdd": {
+            "type": "object",
+            "properties": {
+                "input": {
+                    "type": "string"
+                },
+                "output": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.VmDeviceSoundPatch": {
+            "type": "object",
+            "properties": {
+                "input": {
+                    "type": "string"
+                },
+                "output": {
+                    "type": "string"
+                }
+            }
         }
     },
     "securityDefinitions": {
@@ -14534,7 +17936,7 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.1.8",
+	Version:          "1.1.9",
 	Host:             "",
 	BasePath:         "/api",
 	Schemes:          []string{},

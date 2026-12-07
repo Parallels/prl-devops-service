@@ -2,12 +2,15 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
 	"github.com/Parallels/prl-devops-service/constants"
-	"github.com/Parallels/prl-devops-service/data"
+	datainterfaces "github.com/Parallels/prl-devops-service/data/interfaces"
 	data_models "github.com/Parallels/prl-devops-service/data/models"
+	"github.com/Parallels/prl-devops-service/drain"
+	"github.com/Parallels/prl-devops-service/helpers"
 	"github.com/Parallels/prl-devops-service/mappers"
 	global_models "github.com/Parallels/prl-devops-service/models"
 	"github.com/Parallels/prl-devops-service/serviceprovider"
@@ -15,9 +18,14 @@ import (
 
 var globalJobManagerService *JobManagerService
 
+// ErrDraining is returned by the job-creation funnels while the node is
+// drained (task 07): admission is closed, running jobs are untouched.
+// Controllers map it to 503 + Retry-After (controllers.ReturnDrainingError).
+var ErrDraining = errors.New("node is draining: new jobs are temporarily refused")
+
 type JobManagerService struct {
 	apiCtx basecontext.ApiContext
-	db     *data.JsonDatabase
+	db     datainterfaces.DatabaseService
 	ctx    context.Context
 	cancel context.CancelFunc
 }
@@ -80,8 +88,13 @@ func (jms *JobManagerService) Stop() error {
 }
 
 func (jms *JobManagerService) CreateNewJob(owner string, jobType string, jobOperation string, action string) (*data_models.Job, error) {
+	if drain.IsDraining() {
+		return nil, ErrDraining
+	}
+
 	job := data_models.Job{
 		Owner:        owner,
+		OwnerNode:    helpers.NodeID(),
 		State:        constants.JobStatePending,
 		JobType:      jobType,
 		JobOperation: jobOperation,
@@ -99,9 +112,14 @@ func (jms *JobManagerService) CreateNewJob(owner string, jobType string, jobOper
 }
 
 func (jms *JobManagerService) CreateOrchestratorJob(owner string, jobType string, jobOperation string, action string, externalJobID string) (*data_models.Job, error) {
+	if drain.IsDraining() {
+		return nil, ErrDraining
+	}
+
 	job := data_models.Job{
 		ID:                externalJobID,
 		Owner:             owner,
+		OwnerNode:         helpers.NodeID(),
 		State:             constants.JobStatePending,
 		JobType:           jobType,
 		JobOperation:      jobOperation,
@@ -294,6 +312,9 @@ func (jms *JobManagerService) MarkJobComplete(jobID string, result string) error
 		return err
 	}
 
+	// Before the pacing sleeps: capacity is owed back as soon as the work is
+	// done, not when the UI has finished showing the last progress line.
+	jms.notifyJobTerminal(jobID, true)
 	jms.emitEvent("JOB_UPDATED", job)
 	// Applying a slowdown to allow other messages for this job
 	// to be processed before the "completed" event is emitted,
@@ -328,6 +349,7 @@ func (jms *JobManagerService) MarkJobCompleteWithRecord(jobID string, result str
 		return err
 	}
 
+	jms.notifyJobTerminal(jobID, true)
 	jms.emitEvent("JOB_UPDATED", job)
 	// Applying a slowdown to allow other messages for this job
 	// to be processed before the "completed" event is emitted,
@@ -358,6 +380,9 @@ func (jms *JobManagerService) MarkJobError(jobId string, jobErr error) error {
 		return err
 	}
 
+	// A failed create is exactly as entitled to its capacity back as a successful
+	// one is — the difference is only in what the host is asked to report.
+	jms.notifyJobTerminal(jobId, false)
 	jms.emitEvent("JOB_UPDATED", job)
 	return nil
 }

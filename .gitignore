@@ -44,4 +44,14 @@ package.json
 .claude-flow/swarm/swarm-state.json
 .kilo/
 .gocache/
+# Slice gate scratch (GOTMPDIR) — never tracked
+.gotmp/
 .worktrees/
+# Local testing stack (developer/): generated key material must never be
+# tracked, and the initdb script must always be — the `*.sql` rule above would
+# otherwise hide it and a fresh clone would boot with no databases.
+developer/config/keys/
+!developer/config/postgres-initdb/*.sql
+developer/pdfile/*.pdfile
+catalog/
+spike/

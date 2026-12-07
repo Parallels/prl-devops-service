@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/Parallels/prl-devops-service/errors"
@@ -25,7 +26,61 @@ var (
 	forbiddenCIDRs = []*net.IPNet{}
 
 	whitelistedDomains = []string{}
+
+	// settingResolver reads application settings through the config layer
+	// (config file, flags, environment, settings overrides). helpers cannot
+	// import config (config imports helpers), so config registers itself here.
+	settingResolver      func(key string) string
+	localSettingResolver func(key string) string
+	settingResolverMu    sync.RWMutex
 )
+
+// SetSettingResolver registers the function used to read settings such as
+// URL_WHITELIST and DISABLE_URL_VALIDATION. Call it once config is created.
+func SetSettingResolver(resolver func(key string) string) {
+	settingResolverMu.Lock()
+	defer settingResolverMu.Unlock()
+	settingResolver = resolver
+}
+
+// SetLocalSettingResolver registers the machine-local reader (config file,
+// flag, environment; no database overrides). See config.GetLocalKey.
+func SetLocalSettingResolver(resolver func(key string) string) {
+	settingResolverMu.Lock()
+	defer settingResolverMu.Unlock()
+	localSettingResolver = resolver
+}
+
+func getLocalSetting(key string) string {
+	settingResolverMu.RLock()
+	resolver := localSettingResolver
+	settingResolverMu.RUnlock()
+	if resolver != nil {
+		return resolver(key)
+	}
+	return os.Getenv(key)
+}
+
+func getSetting(key string) string {
+	settingResolverMu.RLock()
+	resolver := settingResolver
+	settingResolverMu.RUnlock()
+	if resolver != nil {
+		return resolver(key)
+	}
+	// No config registered yet (early boot, unit tests).
+	return os.Getenv(key)
+}
+
+func configuredWhitelist() []string {
+	domains := append([]string{}, whitelistedDomains...)
+	for _, domain := range strings.Split(getSetting(constants.URL_WHITELIST_ENV_VAR), ",") {
+		if domain = strings.ToLower(strings.TrimSpace(domain)); domain != "" {
+			domains = append(domains, domain)
+		}
+	}
+	return domains
+}
 
 func init() {
 	for _, cidr := range []string{
@@ -39,13 +94,6 @@ func init() {
 		}
 	}
 
-	whitelist := os.Getenv(constants.URL_WHITELIST_ENV_VAR)
-	if whitelist != "" {
-		domains := strings.Split(whitelist, ",")
-		for _, domain := range domains {
-			whitelistedDomains = append(whitelistedDomains, strings.ToLower(strings.TrimSpace(domain)))
-		}
-	}
 }
 
 func ValidateUrl(urlStr string) error {
@@ -122,7 +170,7 @@ func isForbiddenHostname(hostname string) bool {
 func isWhitelisted(hostname string) bool {
 	hostname = strings.ToLower(strings.TrimSpace(hostname))
 
-	for _, domain := range whitelistedDomains {
+	for _, domain := range configuredWhitelist() {
 		if strings.EqualFold(hostname, domain) {
 			return true
 		}
@@ -218,6 +266,6 @@ func ValidateCatalogManagerUrl(managerURL string) error {
 }
 
 func isUrlValidationDisabled() bool {
-	disable := os.Getenv(constants.DISABLE_URL_VALIDATION_ENV_VAR)
+	disable := getSetting(constants.DISABLE_URL_VALIDATION_ENV_VAR)
 	return strings.ToLower(strings.TrimSpace(disable)) == "true"
 }

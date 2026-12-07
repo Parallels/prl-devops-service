@@ -1,0 +1,24 @@
+# Thin runtime image for the local testing stack.
+#
+# This is the release image's runtime stage with the Go build stage replaced by
+# a copy of a locally cross-compiled binary. Nothing else differs on purpose:
+# the package list matches the Dockerfile shipped to customers, because a dev
+# image that behaves differently from the shipped one stops testing the thing
+# that actually runs — including the `curl` the compose healthcheck calls.
+#
+# Built by `make dev-local-build`, which compiles for GOOS=linux and the
+# developer's own GOARCH and passes it in as BINARY. Use the release Dockerfile
+# when the artifact that matters is the one that gets published.
+
+FROM alpine:latest
+
+RUN apk update && apk upgrade && \
+    apk add --no-cache curl coreutils bash musl-utils ca-certificates
+
+# The image never hard-codes an architecture; the make target owns that.
+ARG BINARY=prl-devops-service-linux-arm64
+COPY out/binaries/${BINARY} /go/bin/prl-devops-service
+
+EXPOSE 5080 5081
+
+ENTRYPOINT ["/go/bin/prl-devops-service"]

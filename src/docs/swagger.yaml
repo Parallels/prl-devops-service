@@ -26,18 +26,6 @@ definitions:
       EventTypeStats: Statistics events
       EventTypeSystem: System-level events
       EventTypeSystemLogs: System logs events
-    x-enum-descriptions:
-    - Broadcasts to all subscribers
-    - PDFM-specific events
-    - System-level events
-    - System logs events
-    - Health check events
-    - Orchestrator events
-    - Statistics events
-    - Reverse Proxy events
-    - Catalog cache events
-    - Job Manager events
-    - Auth events (users, roles, claims)
     x-enum-varnames:
     - EventTypeGlobal
     - EventTypePDFM
@@ -171,38 +159,6 @@ definitions:
       memory:
         type: integer
     type: object
-  github_com_Parallels_prl-devops-service_models.Advanced:
-    properties:
-      Public SSH keys synchronization:
-        type: string
-      Rosetta Linux:
-        type: string
-      Share host location:
-        type: string
-      Show developer tools:
-        type: string
-      Swipe from edges:
-        type: string
-      VM hostname synchronization:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.CPU:
-    properties:
-      VT-x:
-        type: boolean
-      accl:
-        type: string
-      auto:
-        type: string
-      cpus:
-        type: integer
-      hotplug:
-        type: boolean
-      mode:
-        type: string
-      type:
-        type: string
-    type: object
   github_com_Parallels_prl-devops-service_models.CatalogManager:
     properties:
       active:
@@ -327,96 +283,6 @@ definitions:
       version:
         type: string
     type: object
-  github_com_Parallels_prl-devops-service_models.Cdrom0:
-    properties:
-      enabled:
-        type: boolean
-      image:
-        type: string
-      port:
-        type: string
-      state:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.Coherence:
-    properties:
-      Auto-switch to full screen:
-        type: string
-      Disable aero:
-        type: string
-      Hide minimized windows:
-        type: string
-      Show Windows systray in Mac menu:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.Expiration:
-    properties:
-      enabled:
-        type: boolean
-    type: object
-  github_com_Parallels_prl-devops-service_models.Fullscreen:
-    properties:
-      Activate spaces on click:
-        type: string
-      Gamma control:
-        type: string
-      Optimize for games:
-        type: string
-      Scale view mode:
-        type: string
-      Use all displays:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.GuestSharedFolders:
-    properties:
-      Automount:
-        type: string
-      enabled:
-        type: boolean
-    type: object
-  github_com_Parallels_prl-devops-service_models.GuestTools:
-    properties:
-      state:
-        type: string
-      version:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.Hardware:
-    properties:
-      cdrom0:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Cdrom0'
-      cpu:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.CPU'
-      hdd0:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Hdd0'
-      memory:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Memory'
-      memory_quota:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.MemoryQuota'
-      net0:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Net0'
-      sound0:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Sound0'
-      usb:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Expiration'
-      video:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Video'
-    type: object
-  github_com_Parallels_prl-devops-service_models.Hdd0:
-    properties:
-      enabled:
-        type: boolean
-      image:
-        type: string
-      online-compact:
-        type: string
-      port:
-        type: string
-      size:
-        type: string
-      type:
-        type: string
-    type: object
   github_com_Parallels_prl-devops-service_models.HostResourceItem:
     properties:
       disk_size:
@@ -486,20 +352,6 @@ definitions:
       id:
         type: string
     type: object
-  github_com_Parallels_prl-devops-service_models.Memory:
-    properties:
-      auto:
-        type: string
-      hotplug:
-        type: boolean
-      size:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.MemoryQuota:
-    properties:
-      auto:
-        type: string
-    type: object
   github_com_Parallels_prl-devops-service_models.MinimumSpecRequirement:
     properties:
       cpu:
@@ -508,186 +360,6 @@ definitions:
         type: integer
       memory:
         type: integer
-    type: object
-  github_com_Parallels_prl-devops-service_models.MiscellaneousSharing:
-    properties:
-      Shared clipboard:
-        type: string
-      Shared cloud:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.Modality:
-    properties:
-      Capture mouse clicks:
-        type: string
-      Opacity (percentage):
-        type: integer
-      Show on all spaces:
-        type: string
-      Stay on top:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.MouseAndKeyboard:
-    properties:
-      Keyboard optimization mode:
-        type: string
-      Smart mouse optimized for games:
-        type: string
-      Smooth scrolling:
-        type: string
-      Sticky mouse:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.Net0:
-    properties:
-      card:
-        type: string
-      enabled:
-        type: boolean
-      mac:
-        type: string
-      type:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.Optimization:
-    properties:
-      Adaptive hypervisor:
-        type: string
-      Auto compress virtual disks:
-        type: string
-      Disabled Windows logo:
-        type: string
-      Faster virtual machine:
-        type: string
-      Hypervisor type:
-        type: string
-      Longer battery life:
-        type: string
-      Nested virtualization:
-        type: string
-      PMU virtualization:
-        type: string
-      Resource quota:
-        type: string
-      Show battery status:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.ParallelsVM:
-    properties:
-      Advanced:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Advanced'
-      Allow select boot device:
-        type: string
-      BIOS type:
-        type: string
-      Boot order:
-        type: string
-      Coherence:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Coherence'
-      Description:
-        type: string
-      EFI Secure boot:
-        type: string
-      Expiration:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Expiration'
-      External boot device:
-        type: string
-      Fullscreen:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Fullscreen'
-      Guest Shared Folders:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.GuestSharedFolders'
-      GuestTools:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.GuestTools'
-      Hardware:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Hardware'
-      Home:
-        type: string
-      Home path:
-        type: string
-      Host Shared Folders:
-        additionalProperties: true
-        type: object
-      Host defined sharing:
-        type: string
-      ID:
-        type: string
-      Miscellaneous Sharing:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.MiscellaneousSharing'
-      Modality:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Modality'
-      Mouse and Keyboard:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.MouseAndKeyboard'
-      Name:
-        type: string
-      Network:
-        $ref: '#/definitions/models.NetworkInformation'
-      OS:
-        type: string
-      Optimization:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Optimization'
-      Print Management:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.PrintManagement'
-      Restore Image:
-        type: string
-      SMBIOS settings:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.SMBIOSSettings'
-      Security:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Security'
-      Shared Applications:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.SharedApplications'
-      Shared Profile:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Expiration'
-      Smart Guard:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.Expiration'
-      SmartMount:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.SmartMount'
-      Startup and Shutdown:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.StartupAndShutdown'
-      State:
-        type: string
-      Template:
-        type: string
-      Time Synchronization:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.TimeSynchronization'
-      Travel mode:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.TravelMode'
-      Type:
-        type: string
-      USB and Bluetooth:
-        $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.USBAndBluetooth'
-      Uptime:
-        type: string
-      host:
-        type: string
-      host_external_ip_address:
-        type: string
-      host_id:
-        type: string
-      host_name:
-        type: string
-      host_state:
-        type: string
-      host_url:
-        type: string
-      internal_ip_address:
-        type: string
-      ip_status:
-        description: '"", pending, resolving, resolved, failed'
-        type: string
-      ip_status_detail:
-        description: human-readable detail for the status
-        type: string
-      user:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.PrintManagement:
-    properties:
-      Show host printer UI:
-        type: string
-      Synchronize default printer:
-        type: string
-      Synchronize with host printers:
-        type: string
     type: object
   github_com_Parallels_prl-devops-service_models.PullCatalogManifestResponse:
     properties:
@@ -800,121 +472,6 @@ definitions:
       key:
         type: string
     type: object
-  github_com_Parallels_prl-devops-service_models.SMBIOSSettings:
-    properties:
-      BIOS Version:
-        type: string
-      Board Manufacturer:
-        type: string
-      System serial number:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.Security:
-    properties:
-      Archived:
-        type: string
-      Configuration is locked:
-        type: string
-      Custom password protection:
-        type: string
-      Encrypted:
-        type: string
-      Packed:
-        type: string
-      Protected:
-        type: string
-      TPM enabled:
-        type: string
-      TPM type:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.SharedApplications:
-    properties:
-      Bounce dock icon when app flashes:
-        type: string
-      Guest-to-host apps sharing:
-        type: string
-      Host-to-guest apps sharing:
-        type: string
-      Show guest apps folder in Dock:
-        type: string
-      Show guest notifications:
-        type: string
-      enabled:
-        type: boolean
-    type: object
-  github_com_Parallels_prl-devops-service_models.SmartMount:
-    properties:
-      CD/DVD drives:
-        type: string
-      Network shares:
-        type: string
-      Removable drives:
-        type: string
-      enabled:
-        type: boolean
-    type: object
-  github_com_Parallels_prl-devops-service_models.Sound0:
-    properties:
-      enabled:
-        type: boolean
-      mixer:
-        type: string
-      output:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.StartupAndShutdown:
-    properties:
-      Autostart:
-        type: string
-      Autostart delay:
-        type: integer
-      Autostop:
-        type: string
-      On shutdown:
-        type: string
-      On window close:
-        type: string
-      Pause idle:
-        type: string
-      Startup view:
-        type: string
-      Undo disks:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.TimeSynchronization:
-    properties:
-      Interval (in seconds):
-        type: integer
-      Smart mode:
-        type: string
-      Timezone synchronization disabled:
-        type: string
-      enabled:
-        type: boolean
-    type: object
-  github_com_Parallels_prl-devops-service_models.TravelMode:
-    properties:
-      Enter condition:
-        type: string
-      Enter threshold:
-        type: integer
-      Quit condition:
-        type: string
-    type: object
-  github_com_Parallels_prl-devops-service_models.USBAndBluetooth:
-    properties:
-      Automatic sharing bluetooth:
-        type: string
-      Automatic sharing cameras:
-        type: string
-      Automatic sharing gamepads:
-        type: string
-      Automatic sharing smart cards:
-        type: string
-      Support USB 3.0:
-        type: string
-    type: object
   github_com_Parallels_prl-devops-service_models.UserConfigValueType:
     enum:
     - string
@@ -946,23 +503,19 @@ definitions:
       state:
         type: string
     type: object
-  github_com_Parallels_prl-devops-service_models.Video:
+  models.Advanced:
     properties:
-      3d-acceleration:
+      Public SSH keys synchronization:
         type: string
-      adapter-type:
+      Rosetta Linux:
         type: string
-      automatic-video-memory:
+      Share host location:
         type: string
-      high-resolution:
+      Show developer tools:
         type: string
-      high-resolution-in-guest:
+      Swipe from edges:
         type: string
-      native-scaling-in-guest:
-        type: string
-      size:
-        type: string
-      vertical-sync:
+      VM hostname synchronization:
         type: string
     type: object
   models.ApiCommonResponse:
@@ -1078,6 +631,32 @@ definitions:
       username:
         type: string
     type: object
+  models.AppliedKey:
+    properties:
+      key:
+        example: tls.certificate
+        type: string
+      tier:
+        example: "1"
+        type: string
+    type: object
+  models.CPU:
+    properties:
+      VT-x:
+        type: boolean
+      accl:
+        type: string
+      auto:
+        type: string
+      cpus:
+        type: integer
+      hotplug:
+        type: boolean
+      mode:
+        type: string
+      type:
+        type: string
+    type: object
   models.CatalogCacheConfig:
     properties:
       allow_above_free_disk_space:
@@ -1122,10 +701,24 @@ definitions:
         type: string
       host_id:
         type: string
+      machine_name:
+        description: |-
+          MachineName optionally names the VM the caller intends to create. With it
+          the pre-flight reports the same vm_name collision the create would refuse
+          on; without it the name check is simply not evaluated, as before.
+        type: string
       owner:
         type: string
       requirements:
         $ref: '#/definitions/models.MachineRequirements'
+      target_tags:
+        description: |-
+          TargetTags mirrors the create request's hard host-tag placement
+          constraint: only hosts carrying ALL listed tags (case-insensitive)
+          pass the host_tags check. Absent means no tag constraint.
+        items:
+          type: string
+        type: array
       version:
         type: string
     type: object
@@ -1185,6 +778,38 @@ definitions:
         items:
           $ref: '#/definitions/models.ApiUser'
         type: array
+    type: object
+  models.Coherence:
+    properties:
+      Auto-switch to full screen:
+        type: string
+      Disable aero:
+        type: string
+      Hide minimized windows:
+        type: string
+      Show Windows systray in Mac menu:
+        type: string
+    type: object
+  models.ConfigReloadResponse:
+    properties:
+      applied:
+        items:
+          $ref: '#/definitions/models.AppliedKey'
+        type: array
+      errors:
+        items:
+          type: string
+        type: array
+      needs_process_restart:
+        items:
+          $ref: '#/definitions/models.NeedsProcessRestart'
+        type: array
+      soft_restarted:
+        items:
+          type: string
+        type: array
+      tls:
+        $ref: '#/definitions/models.TlsCertificateStatus'
     type: object
   models.CreateCatalogVirtualMachineRequest:
     properties:
@@ -1339,6 +964,16 @@ definitions:
         type: array
       start_on_create:
         type: boolean
+      target_tags:
+        description: |-
+          TargetTags is a hard placement constraint: when present, only hosts that
+          carry ALL the listed host tags (case-insensitive exact match) are
+          eligible for placement and the pre-flight check. Absent or empty means
+          no tag constraint. Unlike SelectionTags (legacy OR semantics: a host
+          matching at least one tag survives), every entry must match.
+        items:
+          type: string
+        type: array
       vagrant_box:
         $ref: '#/definitions/models.CreateVagrantMachineRequest'
     type: object
@@ -1452,6 +1087,18 @@ definitions:
       username:
         type: string
     type: object
+  models.DrainRequest:
+    properties:
+      timeout_seconds:
+        type: integer
+    type: object
+  models.DrainResponse:
+    properties:
+      running_jobs:
+        type: integer
+      state:
+        type: string
+    type: object
   models.EventClientInfo:
     properties:
       connected_at:
@@ -1509,6 +1156,51 @@ definitions:
       uptime:
         description: Human-readable uptime
         type: string
+    type: object
+  models.Expiration:
+    properties:
+      enabled:
+        type: boolean
+    type: object
+  models.Fullscreen:
+    properties:
+      Activate spaces on click:
+        type: string
+      Gamma control:
+        type: string
+      Optimize for games:
+        type: string
+      Scale view mode:
+        type: string
+      Use all displays:
+        type: string
+    type: object
+  models.GuestSharedFolders:
+    properties:
+      Automount:
+        type: string
+      enabled:
+        type: boolean
+    type: object
+  models.GuestTools:
+    properties:
+      state:
+        type: string
+      version:
+        type: string
+    type: object
+  models.Hardware:
+    properties:
+      cpu:
+        $ref: '#/definitions/models.CPU'
+      memory:
+        $ref: '#/definitions/models.Memory'
+      memory_quota:
+        $ref: '#/definitions/models.MemoryQuota'
+      usb:
+        $ref: '#/definitions/models.Expiration'
+      video:
+        $ref: '#/definitions/models.Video'
     type: object
   models.HostCatalogCacheItem:
     properties:
@@ -1769,6 +1461,56 @@ definitions:
       passed:
         type: boolean
     type: object
+  models.Memory:
+    properties:
+      auto:
+        type: string
+      hotplug:
+        type: boolean
+      size:
+        type: string
+    type: object
+  models.MemoryQuota:
+    properties:
+      auto:
+        type: string
+    type: object
+  models.MiscellaneousSharing:
+    properties:
+      Shared clipboard:
+        type: string
+      Shared cloud:
+        type: string
+    type: object
+  models.Modality:
+    properties:
+      Capture mouse clicks:
+        type: string
+      Opacity (percentage):
+        type: integer
+      Show on all spaces:
+        type: string
+      Stay on top:
+        type: string
+    type: object
+  models.MouseAndKeyboard:
+    properties:
+      Keyboard optimization mode:
+        type: string
+      Smart mouse optimized for games:
+        type: string
+      Smooth scrolling:
+        type: string
+      Sticky mouse:
+        type: string
+    type: object
+  models.NeedsProcessRestart:
+    properties:
+      key:
+        type: string
+      reason:
+        type: string
+    type: object
   models.NetworkInformation:
     properties:
       Conditioned:
@@ -1822,7 +1564,6 @@ definitions:
     - 10
     - 11
     - 12
-    format: int64
     type: integer
     x-enum-varnames:
     - OAuthInvalidRequestError
@@ -1838,6 +1579,29 @@ definitions:
     - OAuthEmailNotVerified
     - OAuthUserBlocked
     - UnknownError
+  models.Optimization:
+    properties:
+      Adaptive hypervisor:
+        type: string
+      Auto compress virtual disks:
+        type: string
+      Disabled Windows logo:
+        type: string
+      Faster virtual machine:
+        type: string
+      Hypervisor type:
+        type: string
+      Longer battery life:
+        type: string
+      Nested virtualization:
+        type: string
+      PMU virtualization:
+        type: string
+      Resource quota:
+        type: string
+      Show battery status:
+        type: string
+    type: object
   models.OrchestratorAuthentication:
     properties:
       api_key:
@@ -1936,6 +1700,11 @@ definitions:
         items:
           $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ReverseProxyHost'
         type: array
+      sql_database_type:
+        description: |-
+          SqlDatabaseType is the live SQL engine reported by the host
+          ("sqlite" | "postgres"); absent when the host runs the legacy JSON store.
+        type: string
       state:
         type: string
       tags:
@@ -1957,6 +1726,14 @@ definitions:
         type: string
       schema:
         type: string
+      tags:
+        description: |-
+          Tags replaces the host's placement tags when provided: absent/null
+          leaves them untouched, an empty array clears them. Entries are trimmed
+          and deduplicated (case-insensitive, first spelling wins) at validation.
+        items:
+          type: string
+        type: array
     type: object
   models.PackerTemplateResponse:
     properties:
@@ -2024,6 +1801,123 @@ definitions:
       status:
         type: string
       uuid:
+        type: string
+    type: object
+  models.ParallelsVM:
+    properties:
+      Advanced:
+        $ref: '#/definitions/models.Advanced'
+      Allow select boot device:
+        type: string
+      BIOS type:
+        type: string
+      Boot order:
+        type: string
+      Coherence:
+        $ref: '#/definitions/models.Coherence'
+      Description:
+        type: string
+      EFI Secure boot:
+        type: string
+      Expiration:
+        $ref: '#/definitions/models.Expiration'
+      External boot device:
+        type: string
+      Fullscreen:
+        $ref: '#/definitions/models.Fullscreen'
+      Guest Shared Folders:
+        $ref: '#/definitions/models.GuestSharedFolders'
+      GuestTools:
+        $ref: '#/definitions/models.GuestTools'
+      Hardware:
+        $ref: '#/definitions/models.Hardware'
+      Home:
+        type: string
+      Home path:
+        type: string
+      Host Shared Folders:
+        additionalProperties: true
+        type: object
+      Host defined sharing:
+        type: string
+      ID:
+        type: string
+      Miscellaneous Sharing:
+        $ref: '#/definitions/models.MiscellaneousSharing'
+      Modality:
+        $ref: '#/definitions/models.Modality'
+      Mouse and Keyboard:
+        $ref: '#/definitions/models.MouseAndKeyboard'
+      Name:
+        type: string
+      Network:
+        $ref: '#/definitions/models.NetworkInformation'
+      OS:
+        type: string
+      Optimization:
+        $ref: '#/definitions/models.Optimization'
+      Print Management:
+        $ref: '#/definitions/models.PrintManagement'
+      Restore Image:
+        type: string
+      SMBIOS settings:
+        $ref: '#/definitions/models.SMBIOSSettings'
+      Security:
+        $ref: '#/definitions/models.Security'
+      Shared Applications:
+        $ref: '#/definitions/models.SharedApplications'
+      Shared Profile:
+        $ref: '#/definitions/models.Expiration'
+      Smart Guard:
+        $ref: '#/definitions/models.Expiration'
+      SmartMount:
+        $ref: '#/definitions/models.SmartMount'
+      Startup and Shutdown:
+        $ref: '#/definitions/models.StartupAndShutdown'
+      State:
+        type: string
+      Template:
+        type: string
+      Time Synchronization:
+        $ref: '#/definitions/models.TimeSynchronization'
+      Travel mode:
+        $ref: '#/definitions/models.TravelMode'
+      Type:
+        type: string
+      USB and Bluetooth:
+        $ref: '#/definitions/models.USBAndBluetooth'
+      Uptime:
+        type: string
+      host:
+        type: string
+      host_external_ip_address:
+        type: string
+      host_id:
+        type: string
+      host_name:
+        type: string
+      host_state:
+        type: string
+      host_url:
+        type: string
+      internal_ip_address:
+        type: string
+      ip_status:
+        description: '"", pending, resolving, resolved, failed'
+        type: string
+      ip_status_detail:
+        description: human-readable detail for the status
+        type: string
+      user:
+        type: string
+    type: object
+  models.PrintManagement:
+    properties:
+      Show host printer UI:
+        type: string
+      Synchronize default printer:
+        type: string
+      Synchronize with host printers:
         type: string
     type: object
   models.PullCatalogManifestRequest:
@@ -2132,6 +2026,17 @@ definitions:
       user:
         type: string
     type: object
+  models.RemovedDevice:
+    properties:
+      image:
+        type: string
+      image_deleted:
+        type: boolean
+      name:
+        type: string
+      type:
+        type: string
+    type: object
   models.RenameVirtualMachineRequest:
     properties:
       current_name:
@@ -2150,8 +2055,8 @@ definitions:
       message:
         type: string
       name:
-        description: host_state | architecture | cpu | memory | disk | vm_count |
-          macos_inventory | macos_capacity
+        description: host_tags | host_state | architecture | cpu | memory | disk |
+          vm_count | macos_inventory | macos_capacity
         type: string
       passed:
         type: boolean
@@ -2291,6 +2196,34 @@ definitions:
           $ref: '#/definitions/models.ApiUser'
         type: array
     type: object
+  models.SMBIOSSettings:
+    properties:
+      BIOS Version:
+        type: string
+      Board Manufacturer:
+        type: string
+      System serial number:
+        type: string
+    type: object
+  models.Security:
+    properties:
+      Archived:
+        type: string
+      Configuration is locked:
+        type: string
+      Custom password protection:
+        type: string
+      Encrypted:
+        type: string
+      Packed:
+        type: string
+      Protected:
+        type: string
+      TPM enabled:
+        type: string
+      TPM type:
+        type: string
+    type: object
   models.ServiceHealthCheck:
     properties:
       error_message:
@@ -2300,6 +2233,247 @@ definitions:
       message:
         type: string
       name:
+        type: string
+    type: object
+  models.SettingDefinitionResponse:
+    properties:
+      applies_to:
+        type: string
+      default_value:
+        type: string
+      description:
+        type: string
+      key:
+        type: string
+      requires_restart:
+        type: boolean
+      type:
+        type: string
+      valid_values:
+        type: string
+    type: object
+  models.SettingEffectiveEntry:
+    properties:
+      applies_to:
+        type: string
+      default_value:
+        type: string
+      description:
+        type: string
+      effective:
+        type: string
+      host_value:
+        type: string
+      hosts_value:
+        type: string
+      key:
+        type: string
+      local_value:
+        type: string
+      managed_value:
+        type: string
+      node_value:
+        description: |-
+          NodeValue is the override addressed to this replica alone
+          (scope "node:<machine-id>"). Only the orchestrator view carries it.
+        type: string
+      orchestrator_value:
+        type: string
+      requires_restart:
+        type: boolean
+      shadowed_by:
+        type: string
+      source:
+        type: string
+      type:
+        type: string
+      valid_values:
+        type: string
+    type: object
+  models.SettingSyncStateResponse:
+    properties:
+      content_hash:
+        type: string
+      host_id:
+        type: string
+      host_name:
+        type: string
+      last_error:
+        type: string
+      last_synced_at:
+        type: string
+      revision:
+        type: integer
+      status:
+        type: string
+    type: object
+  models.SettingValueRequest:
+    properties:
+      value:
+        type: string
+    type: object
+  models.SettingValueResponse:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      key:
+        type: string
+      scope:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      value:
+        type: string
+    type: object
+  models.SettingsDefinitionsResponse:
+    properties:
+      definitions:
+        items:
+          $ref: '#/definitions/models.SettingDefinitionResponse'
+        type: array
+    type: object
+  models.SettingsHostValuesResponse:
+    properties:
+      bundle:
+        additionalProperties:
+          type: string
+        type: object
+      content_hash:
+        type: string
+      effective:
+        items:
+          $ref: '#/definitions/models.SettingEffectiveEntry'
+        type: array
+      host_id:
+        type: string
+      host_name:
+        type: string
+      last_error:
+        type: string
+      last_synced_at:
+        type: string
+      revision:
+        type: integer
+      status:
+        type: string
+    type: object
+  models.SettingsNodeInfo:
+    properties:
+      managed:
+        type: boolean
+      managed_hash:
+        type: string
+      revision:
+        type: integer
+    type: object
+  models.SettingsSyncRequest:
+    properties:
+      hash:
+        type: string
+      revision:
+        type: integer
+      values:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
+  models.SettingsSyncResponse:
+    properties:
+      applied_count:
+        type: integer
+      applied_revision:
+        type: integer
+      hash:
+        type: string
+      unchanged:
+        type: boolean
+    type: object
+  models.SettingsSyncResult:
+    properties:
+      error:
+        type: string
+      host_id:
+        type: string
+      host_name:
+        type: string
+      revision:
+        type: integer
+      skipped:
+        type: boolean
+      status:
+        type: string
+      unchanged:
+        type: boolean
+    type: object
+  models.SettingsSyncTargetRequest:
+    properties:
+      target:
+        type: string
+    type: object
+  models.SettingsValuesResponse:
+    properties:
+      effective:
+        items:
+          $ref: '#/definitions/models.SettingEffectiveEntry'
+        type: array
+      node:
+        $ref: '#/definitions/models.SettingsNodeInfo'
+      sync:
+        items:
+          $ref: '#/definitions/models.SettingSyncStateResponse'
+        type: array
+      values:
+        items:
+          $ref: '#/definitions/models.SettingValueResponse'
+        type: array
+    type: object
+  models.SharedApplications:
+    properties:
+      Bounce dock icon when app flashes:
+        type: string
+      Guest-to-host apps sharing:
+        type: string
+      Host-to-guest apps sharing:
+        type: string
+      Show guest apps folder in Dock:
+        type: string
+      Show guest notifications:
+        type: string
+      enabled:
+        type: boolean
+    type: object
+  models.SmartMount:
+    properties:
+      CD/DVD drives:
+        type: string
+      Network shares:
+        type: string
+      Removable drives:
+        type: string
+      enabled:
+        type: boolean
+    type: object
+  models.StartupAndShutdown:
+    properties:
+      Autostart:
+        type: string
+      Autostart delay:
+        type: integer
+      Autostop:
+        type: string
+      On shutdown:
+        type: string
+      On window close:
+        type: string
+      Pause idle:
+        type: string
+      Startup view:
+        type: string
+      Undo disks:
         type: string
     type: object
   models.SystemReverseProxy:
@@ -2360,6 +2534,16 @@ definitions:
         type: boolean
       mac_vm_inventory_complete:
         type: boolean
+      machine_id:
+        description: |-
+          MachineID is the stable identifier of this machine that its identity is
+          derived from: the hardware UUID where the platform publishes one, the
+          hostname where it does not. It is also the key an operator must use to
+          give *this* replica an identity of its own through the settings service
+          (scope "node:<machine_id>"), which is why it is reported next to the
+          identity rather than left to be guessed. Neither is a secret: the same
+          value is what telemetry reports as hardware_id.
+        type: string
       max_vms_per_host:
         description: |-
           MaxVmsPerHost is the hard VM count limit configured on this host (0 = none).
@@ -2369,6 +2553,11 @@ definitions:
         type: integer
       max_vms_per_host_mode:
         type: string
+      orchestrator_node_id:
+        description: |-
+          OrchestratorNodeID is this replica's identity — what reservations and
+          jobs.owner_node are stamped with. Orchestrator nodes only.
+        type: string
       os_name:
         type: string
       os_version:
@@ -2377,14 +2566,28 @@ definitions:
         type: boolean
       parallels_desktop_version:
         type: string
+      pending_cpu:
+        description: |-
+          PendingCpu and PendingMemory are what the creates in flight on this host have
+          been admitted for and have not put on the hypervisor yet. They are additive: a
+          host without the CPU/memory admission gate publishes nothing, and the
+          orchestrator combines them with its own reservations by max(), never by summing.
+        type: integer
       pending_mac_vms:
         type: integer
+      pending_memory:
+        type: number
       pending_vms:
         type: integer
       reverse_proxy:
         $ref: '#/definitions/models.SystemReverseProxy'
       running_vms:
         type: integer
+      sql_database_type:
+        description: |-
+          SqlDatabaseType is the live SQL engine ("sqlite" | "postgres");
+          empty means the legacy JSON store is in use (no sql_database module).
+        type: string
       system_reserved:
         $ref: '#/definitions/models.SystemUsageItem'
       total:
@@ -2397,6 +2600,73 @@ definitions:
         $ref: '#/definitions/models.SystemUsageItem'
       total_vms:
         type: integer
+    type: object
+  models.TimeSynchronization:
+    properties:
+      Interval (in seconds):
+        type: integer
+      Smart mode:
+        type: string
+      Timezone synchronization disabled:
+        type: string
+      enabled:
+        type: boolean
+    type: object
+  models.TlsCertificateStatus:
+    properties:
+      days_left:
+        example: 42
+        type: integer
+      issuer:
+        example: Example CA
+        type: string
+      last_reload_at:
+        type: string
+      last_reload_error:
+        type: string
+      not_after:
+        type: string
+      not_before:
+        type: string
+      serial:
+        example: "1234567890"
+        type: string
+      source:
+        example: file
+        type: string
+      subject:
+        example: host.example.com
+        type: string
+    type: object
+  models.TlsReloadRequest:
+    properties:
+      dry_run:
+        type: boolean
+      scope:
+        example: tls
+        type: string
+    type: object
+  models.TravelMode:
+    properties:
+      Enter condition:
+        type: string
+      Enter threshold:
+        type: integer
+      Quit condition:
+        type: string
+    type: object
+  models.USBAndBluetooth:
+    properties:
+      Automatic sharing bluetooth:
+        type: string
+      Automatic sharing cameras:
+        type: string
+      Automatic sharing gamepads:
+        type: string
+      Automatic sharing smart cards:
+        type: string
+      Support USB 3.0:
+        type: string
     type: object
   models.UninstallToolsRequest:
     properties:
@@ -2551,6 +2821,25 @@ definitions:
     properties:
       valid:
         type: boolean
+    type: object
+  models.Video:
+    properties:
+      3d-acceleration:
+        type: string
+      adapter-type:
+        type: string
+      automatic-video-memory:
+        type: string
+      high-resolution:
+        type: string
+      high-resolution-in-guest:
+        type: string
+      native-scaling-in-guest:
+        type: string
+      size:
+        type: string
+      vertical-sync:
+        type: string
     type: object
   models.VirtualMachineCatalogManifestPatch:
     properties:
@@ -2708,6 +2997,218 @@ definitions:
       path:
         type: string
     type: object
+  models.VmDevice:
+    properties:
+      adapter_type:
+        description: net (read back as `card`)
+        type: string
+      disk_type:
+        description: 'hdd: expand|plain'
+        type: string
+      enabled:
+        type: boolean
+      image:
+        description: hdd, cdrom, fdd
+        type: string
+      input:
+        description: sound
+        type: string
+      mac:
+        description: net
+        type: string
+      name:
+        type: string
+      net_type:
+        description: 'net: shared|bridged|host_only'
+        type: string
+      online_compact:
+        description: hdd
+        type: boolean
+      output:
+        description: serial, sound
+        type: string
+      port:
+        description: hdd, cdrom, fdd
+        type: string
+      size_mb:
+        description: hdd
+        type: integer
+      socket:
+        description: serial
+        type: string
+      socket_mode:
+        description: serial
+        type: string
+      state:
+        description: hdd (only when pending), cdrom, serial, fdd
+        type: string
+      type:
+        type: string
+    type: object
+  models.VmDeviceAddRequest:
+    properties:
+      cdrom:
+        $ref: '#/definitions/models.VmDeviceCdromAdd'
+      hdd:
+        $ref: '#/definitions/models.VmDeviceHddAdd'
+      net:
+        $ref: '#/definitions/models.VmDeviceNetAdd'
+      serial:
+        $ref: '#/definitions/models.VmDeviceSerialAdd'
+      sound:
+        $ref: '#/definitions/models.VmDeviceSoundAdd'
+      type:
+        type: string
+    type: object
+  models.VmDeviceCdromAdd:
+    properties:
+      iface:
+        description: ide|scsi|sata
+        type: string
+      image:
+        description: required
+        type: string
+      position:
+        type: integer
+      subtype:
+        type: string
+    type: object
+  models.VmDeviceHddAdd:
+    properties:
+      alloc_policy:
+        description: prealloc|sparse
+        type: string
+      disk_type:
+        description: expand|plain
+        type: string
+      iface:
+        description: ide|scsi|sata|nvme
+        type: string
+      image:
+        type: string
+      online_compact:
+        type: boolean
+      position:
+        type: integer
+      size_mb:
+        type: integer
+      split:
+        type: boolean
+      subtype:
+        description: buslogic|lsi-spi|lsi-sas
+        type: string
+    type: object
+  models.VmDeviceHddPatch:
+    properties:
+      no_fs_resize:
+        type: boolean
+      online_compact:
+        type: boolean
+      size_mb:
+        type: integer
+    type: object
+  models.VmDeviceList:
+    properties:
+      boot_order:
+        type: string
+      devices:
+        items:
+          $ref: '#/definitions/models.VmDevice'
+        type: array
+      vm_state:
+        type: string
+    type: object
+  models.VmDeviceMutationResponse:
+    properties:
+      boot_order:
+        type: string
+      device:
+        $ref: '#/definitions/models.VmDevice'
+      operation:
+        type: string
+      removed:
+        $ref: '#/definitions/models.RemovedDevice'
+      requires_restart:
+        type: boolean
+      vm_id:
+        type: string
+      vm_state:
+        type: string
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  models.VmDeviceNetAdd:
+    properties:
+      adapter_type:
+        type: string
+      iface:
+        type: string
+      mac:
+        description: auto|address
+        type: string
+      net_type:
+        description: 'required: shared|bridged|host_only'
+        type: string
+    type: object
+  models.VmDeviceNetPatch:
+    properties:
+      adapter_type:
+        type: string
+      iface:
+        type: string
+      mac:
+        type: string
+      net_type:
+        type: string
+    type: object
+  models.VmDevicePatchRequest:
+    properties:
+      enabled:
+        type: boolean
+      hdd:
+        $ref: '#/definitions/models.VmDeviceHddPatch'
+      net:
+        $ref: '#/definitions/models.VmDeviceNetPatch'
+      serial:
+        $ref: '#/definitions/models.VmDeviceSerialPatch'
+      sound:
+        $ref: '#/definitions/models.VmDeviceSoundPatch'
+    type: object
+  models.VmDeviceSerialAdd:
+    properties:
+      output:
+        type: string
+      socket:
+        type: string
+      socket_mode:
+        description: server|client, only with socket
+        type: string
+    type: object
+  models.VmDeviceSerialPatch:
+    properties:
+      output:
+        type: string
+      socket:
+        type: string
+      socket_mode:
+        type: string
+    type: object
+  models.VmDeviceSoundAdd:
+    properties:
+      input:
+        type: string
+      output:
+        type: string
+    type: object
+  models.VmDeviceSoundPatch:
+    properties:
+      input:
+        type: string
+      output:
+        type: string
+    type: object
 info:
   contact:
     email: carlos.lapao@parallels.com
@@ -2719,7 +3220,7 @@ info:
     url: http://www.apache.org/licenses/LICENSE-2.0.html
   termsOfService: http://swagger.io/terms/
   title: Parallels Desktop DevOps Service
-  version: 1.1.8
+  version: 1.1.9
 paths:
   /config/diskspace:
     post:
@@ -2753,7 +3254,11 @@ paths:
       - Config
   /health/probe:
     get:
-      description: This endpoint returns the API Health Probe
+      description: |-
+        This endpoint returns the API Health Probe. HTTP 200 always;
+        while the node is draining the status reads "DRAINING" (task 07)
+        so load balancers and the orchestrator stop admitting work
+        without treating the node as unhealthy.
       produces:
       - application/json
       responses:
@@ -4746,6 +5251,232 @@ paths:
         it
       tags:
       - Catalogs
+  /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata:
+    get:
+      description: Streams the metadata JSON of a catalog machine stored in this node's
+        local catalog directory.
+      parameters:
+      - description: Catalog ID
+        in: path
+        name: catalogId
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: Architecture
+        in: path
+        name: architecture
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Downloads a catalog machine metadata file
+      tags:
+      - Catalogs
+    put:
+      consumes:
+      - application/octet-stream
+      description: Stores the metadata JSON of a catalog machine in this node's local
+        catalog directory.
+      parameters:
+      - description: Catalog ID
+        in: path
+        name: catalogId
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: Architecture
+        in: path
+        name: architecture
+        required: true
+        type: string
+      - description: MD5 checksum of the uploaded bytes
+        in: header
+        name: X-Package-Checksum
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ApiCommonResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Uploads a catalog machine metadata file
+      tags:
+      - Catalogs
+  /v1/catalog/local/{catalogId}/{version}/{architecture}/pack:
+    get:
+      description: |-
+        Streams the pack of a catalog machine stored in this node's local catalog directory.
+        The identity comes from the URL; the file is derived from it, never supplied by the caller.
+      parameters:
+      - description: Catalog ID
+        in: path
+        name: catalogId
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: Architecture
+        in: path
+        name: architecture
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Downloads a catalog machine pack
+      tags:
+      - Catalogs
+    put:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Stores a machine pack in this node's local catalog directory. The manifest must be
+        registered first, and X-Package-Checksum must carry the MD5 of the bytes sent.
+      parameters:
+      - description: Catalog ID
+        in: path
+        name: catalogId
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: Architecture
+        in: path
+        name: architecture
+        required: true
+        type: string
+      - description: MD5 checksum of the uploaded bytes
+        in: header
+        name: X-Package-Checksum
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ApiCommonResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Uploads a catalog machine pack
+      tags:
+      - Catalogs
   /v1/catalog/pull:
     put:
       description: This endpoint pulls a remote catalog manifest
@@ -4896,6 +5627,75 @@ paths:
       summary: Gets the Hardware Info
       tags:
       - Config
+  /v1/config/tls:
+    get:
+      description: 'Returns the non-secret description of the certificate currently
+        served: source, subject, issuer, serial, validity window and the last reload
+        diagnostics. Key material is never exposed.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TlsCertificateStatus'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Gets the TLS certificate status
+      tags:
+      - Config
+  /v1/config/tools/drain:
+    post:
+      consumes:
+      - application/json
+      description: 'Puts the node into drain mode: the health probe reports DRAINING
+        (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After,
+        and running jobs keep working up to DRAIN_TIMEOUT. Idempotent — draining an
+        already draining node just re-reports the state.'
+      parameters:
+      - description: Optional per-drain timeout (seconds)
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/models.DrainRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/models.DrainResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Drains the node
+      tags:
+      - Config
   /v1/config/tools/install:
     post:
       description: This endpoint installs API requires 3rd party tools
@@ -4927,6 +5727,47 @@ paths:
       summary: Installs API requires 3rd party tools
       tags:
       - Config
+  /v1/config/tools/reload:
+    post:
+      consumes:
+      - application/json
+      description: Re-reads the configured certificate source (env, files or macOS
+        Keychain) and/or the configuration file, depending on scope (tls, config or
+        all). Candidates are validated before any swap; on any failure the previous
+        certificate or configuration keeps serving and the reason is reported in "errors".
+        Key material and secret values are never echoed.
+      parameters:
+      - description: Reload scope (tls, config or all) and optional dry_run
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.TlsReloadRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ConfigReloadResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Reloads the TLS certificate
+      tags:
+      - Config
   /v1/config/tools/restart:
     post:
       description: This endpoint restarts the API Service
@@ -4947,6 +5788,31 @@ paths:
       - ApiKeyAuth: []
       - BearerAuth: []
       summary: Restarts the API Service
+      tags:
+      - Config
+  /v1/config/tools/undrain:
+    post:
+      description: 'Returns the node to active service: the probe reports OK again
+        and new jobs are admitted. Running jobs are untouched.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DrainResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Leaves drain mode
       tags:
       - Config
   /v1/config/tools/uninstall:
@@ -5035,7 +5901,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+              $ref: '#/definitions/models.ParallelsVM'
             type: array
         "400":
           description: Bad Request
@@ -5127,7 +5993,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -5265,7 +6131,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -5820,7 +6686,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -5976,6 +6842,114 @@ paths:
       summary: Update a Host in the orchestrator
       tags:
       - Orchestrator
+  /v1/orchestrator/hosts/{hostId}/settings/values:
+    get:
+      description: Shows exactly what the given host will hold after the next successful
+        sync (hosts-global plus per-host overrides, host wins) together with its drift
+        state.
+      parameters:
+      - description: Host ID
+        in: path
+        name: hostId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SettingsHostValuesResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Gets a host's resolved settings values
+      tags:
+      - Settings
+  /v1/orchestrator/hosts/{hostId}/settings/values/{key}:
+    delete:
+      description: Drops the per-host override (the hosts-global tier takes over).
+      parameters:
+      - description: Host ID
+        in: path
+        name: hostId
+        required: true
+        type: string
+      - description: Catalogued setting key
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Removes a per-host setting
+      tags:
+      - Settings
+    put:
+      consumes:
+      - application/json
+      description: 'Override for a single host (wins over the hosts-global tier).
+        Applied by the sync engine on its next push. Body: {"value":"..."}'
+      parameters:
+      - description: Host ID
+        in: path
+        name: hostId
+        required: true
+        type: string
+      - description: Catalogued setting key
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: Override value
+        in: body
+        name: value
+        required: true
+        schema:
+          $ref: '#/definitions/models.SettingValueRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SettingValueResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Sets a per-host setting
+      tags:
+      - Settings
   /v1/orchestrator/hosts/{id}:
     delete:
       description: This endpoint unregister a host from the orchestrator
@@ -6281,7 +7255,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+              $ref: '#/definitions/models.ParallelsVM'
             type: array
         "400":
           description: Bad Request
@@ -6388,7 +7362,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -6535,7 +7509,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -6937,7 +7911,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -7052,7 +8026,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -7125,7 +8099,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -7580,6 +8554,73 @@ paths:
       summary: Deploy and register an agent via SSH (asynchronous)
       tags:
       - Orchestrator
+  /v1/orchestrator/hosts/settings/values/{key}:
+    delete:
+      description: Drops the hosts-global override (hosts fall back to the catalog
+        default unless a per-host override exists).
+      parameters:
+      - description: Catalogued setting key
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Removes a hosts-global setting
+      tags:
+      - Settings
+    put:
+      consumes:
+      - application/json
+      description: 'Value for ALL hosts (the tier every per-host override wins over).
+        Applied by the sync engine on its next push. Body: {"value":"..."}'
+      parameters:
+      - description: Catalogued setting key
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: Override value
+        in: body
+        name: value
+        required: true
+        schema:
+          $ref: '#/definitions/models.SettingValueRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SettingValueResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Sets a hosts-global setting
+      tags:
+      - Settings
   /v1/orchestrator/machines:
     get:
       description: This endpoint returns orchestrator Virtual Machines
@@ -7590,7 +8631,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+              $ref: '#/definitions/models.ParallelsVM'
             type: array
         "400":
           description: Bad Request
@@ -7677,7 +8718,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -7803,7 +8844,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -8153,7 +9194,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Parallels_prl-devops-service_models.ParallelsVM'
+            $ref: '#/definitions/models.ParallelsVM'
         "400":
           description: Bad Request
           schema:
@@ -8359,6 +9400,126 @@ paths:
       summary: Get orchestrator resource overview
       tags:
       - Orchestrator
+  /v1/orchestrator/settings/sync:
+    post:
+      consumes:
+      - application/json
+      description: 'Immediately pushes the current managed bundles to all hosts or
+        to a single host ("host:<hostId>"). Idempotent: hosts already holding the
+        current bundle answer unchanged.'
+      parameters:
+      - description: Sync target
+        in: body
+        name: target
+        required: true
+        schema:
+          $ref: '#/definitions/models.SettingsSyncTargetRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.SettingsSyncResult'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Syncs settings to hosts
+      tags:
+      - Settings
+  /v1/orchestrator/settings/values/{key}:
+    delete:
+      description: Drops the orchestrator's own override (env, config file or catalog
+        default take over again). Accepts the same ?node=<machine-id> addressing as
+        the write.
+      parameters:
+      - description: Catalogued setting key
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: Machine id of the replica to address (its own layer); defaults
+          to the shared orchestrator layer
+        in: query
+        name: node
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Removes a setting from the orchestrator node
+      tags:
+      - Settings
+    put:
+      consumes:
+      - application/json
+      description: 'The orchestrator''s own values — scope=orchestrator, the layer
+        that wins over its local layer and shadows env/file/default for the orchestrator
+        process. Applied live, no restart. Pass ?node=<machine-id> to address one
+        replica''s own layer instead (scope node:<machine-id>, the machine_id reported
+        by /v1/config/hardware) — required for ORCHESTRATOR_NODE_ID, which is refused
+        in the shared scope because every replica attached to this database would
+        otherwise read the same identity. Body: {"value":"..."}'
+      parameters:
+      - description: Catalogued setting key
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: Machine id of the replica to address (its own layer); defaults
+          to the shared orchestrator layer
+        in: query
+        name: node
+        type: string
+      - description: Override value
+        in: body
+        name: value
+        required: true
+        schema:
+          $ref: '#/definitions/models.SettingValueRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SettingValueResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Sets a setting on the orchestrator node
+      tags:
+      - Settings
   /v1/parallels_desktop/key:
     get:
       description: This endpoint returns Parallels Desktop active license
@@ -8747,6 +9908,165 @@ paths:
       summary: Restarts the reverse proxy
       tags:
       - ReverseProxy
+  /v1/settings/apply:
+    post:
+      consumes:
+      - application/json
+      description: 'Orchestrator-only push channel: replaces this node''s managed
+        layer wholesale (local layer untouched). Idempotent — a bundle whose hash
+        already matches answers unchanged. Unknown keys, orchestrator-only keys and
+        hash mismatches are rejected.'
+      parameters:
+      - description: Managed bundle
+        in: body
+        name: bundle
+        required: true
+        schema:
+          $ref: '#/definitions/models.SettingsSyncRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SettingsSyncResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Applies a managed settings bundle
+      tags:
+      - Settings
+  /v1/settings/definitions:
+    get:
+      description: 'Returns the curated definitions: type, default, allow-list, applies_to
+        and requires_restart per key. Static metadata — stored values and effective
+        answers live under /settings/values.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SettingsDefinitionsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Gets the settings catalog
+      tags:
+      - Settings
+  /v1/settings/values:
+    get:
+      description: 'Stored overrides plus this node''s effective view (value + source
+        + shadowing), drift rows and the node posture block. On the orchestrator:
+        every stored scope (orchestrator/hosts/host:<id>) with the orchestrator''s
+        own effective answers. On a host: the managed and local layers with the host''s
+        effective answers.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SettingsValuesResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Gets the settings state
+      tags:
+      - Settings
+  /v1/settings/values/{key}:
+    delete:
+      description: 'Drops the host''s LOCAL override (the next layer answers: managed,
+        env, config file or catalog default). 404 when no local override was stored.'
+      parameters:
+      - description: Catalogued setting key
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Removes a local setting from this host
+      tags:
+      - Settings
+    put:
+      consumes:
+      - application/json
+      description: 'Writes the host''s LOCAL layer — no scope in the path, it is always
+        "us". Orchestrator-managed keys keep winning (marked shadowed_by) and local
+        edits survive every sync. Orchestrator-owned values are written under /orchestrator/settings/values.
+        Body: {"value":"..."}'
+      parameters:
+      - description: Catalogued setting key
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: Override value
+        in: body
+        name: value
+        required: true
+        schema:
+          $ref: '#/definitions/models.SettingValueRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SettingValueResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.ApiErrorDiagnosticsResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Sets a local setting on this host
+      tags:
+      - Settings
   /v1/ssh/execute:
     post:
       description: Executes a command on a remote host via SSH
@@ -9228,6 +10548,962 @@ paths:
       summary: Unsubscribe from specific event types
       tags:
       - Events
+  /v2/machines/{id}/devices:
+    get:
+      description: Returns every device of the virtual machine in the normalised v2
+        shape, plus the boot order and the VM state. Reads come from a live prlctl
+        read, not a cache.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List virtual machine devices
+      tags:
+      - Machines
+    post:
+      consumes:
+      - application/json
+      description: Creates one device. Body carries the type and exactly one matching
+        sub-object (hdd/cdrom/net/serial/sound); usb has none. hdd needs exactly one
+        of size_mb or image; adding a sound or usb device when one exists returns
+        409 already_exists. A device added while the VM runs is answered with requires_restart=true.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}:
+    delete:
+      description: Removes one device. image defaults to detach (the device disappears,
+        the file stays). image=destroy also deletes the hdd image file; image=destroy_force
+        skips prlctl safety checks and additionally requires confirm=<device name>.
+        Removing the only disk of an offline snapshot is refused by prlctl (409 snapshot_in_use,
+        naming the snapshots); removing a disk referenced by snapshots without force
+        also answers 409 snapshot_in_use rather than corrupting them. ISOs are detached,
+        never deleted.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force — hdd only
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device
+      tags:
+      - Machines
+    get:
+      description: Returns one device by its prlctl name (hdd0, cdrom1, net0, serial0,
+        sound0, usb).
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name (hdd0, cdrom1, net0, serial0, sound0, usb)
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device
+      tags:
+      - Machines
+    patch:
+      consumes:
+      - application/json
+      description: Enables/disables any device or updates the mutable fields of the
+        type matching the name. Growing an hdd (size_mb) requires the VM stopped;
+        shrinking is refused (400). Equal size is reported as no change (400), not
+        a silent no-op.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}/connect:
+    post:
+      description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial
+        device. On a VM that has pending changes prlctl refuses the live switch: 409
+        restart_required, the change applies at the next boot.'
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device
+      tags:
+      - Machines
+  /v2/machines/{id}/devices/{name}/disconnect:
+    post:
+      description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial
+        device. On a VM that has pending changes prlctl refuses the live switch: 409
+        restart_required, the change applies at the next boot.'
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device
+      tags:
+      - Machines
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices:
+    get:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List virtual machine devices on a host (orchestrator)
+      tags:
+      - Orchestrator
+    post:
+      consumes:
+      - application/json
+      description: Forwards to the named host; the host's 201 body is returned unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}:
+    delete:
+      description: Forwards to the named host; image modes and the snapshot_in_use
+        refusal behave exactly as on the host.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+    get:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+    patch:
+      consumes:
+      - application/json
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/connect:
+    post:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect:
+    post:
+      description: Forwards to the named host and returns its answer unchanged.
+      parameters:
+      - description: Host ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Machine ID or name
+        in: path
+        name: vmId
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device on a host (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices:
+    get:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List virtual machine devices (orchestrator)
+      tags:
+      - Orchestrator
+    post:
+      consumes:
+      - application/json
+      description: Forwards to the VM's host; the host's 201 body is returned unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDeviceAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Add a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}:
+    delete:
+      description: Forwards to the VM's host; image modes and the snapshot_in_use
+        refusal behave exactly as on the host.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: detach (default) | destroy | destroy_force
+        enum:
+        - detach
+        - destroy
+        - destroy_force
+        in: query
+        name: image
+        type: string
+      - description: Must equal the device name when image=destroy_force
+        in: query
+        name: confirm
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Remove a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+    get:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDevice'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Get a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+    patch:
+      consumes:
+      - application/json
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.VmDevicePatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Update a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}/connect:
+    post:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
+  /v2/orchestrator/machines/{id}/devices/{name}/disconnect:
+    post:
+      description: Forwards to the VM's host and returns its answer unchanged.
+      parameters:
+      - description: Machine ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Device name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.VmDeviceMutationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.OAuthErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.ApiErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: Connect or disconnect a virtual machine device (orchestrator)
+      tags:
+      - Orchestrator
 securityDefinitions:
   ApiKeyAuth:
     description: Type the api key in the input below.

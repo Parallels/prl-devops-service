@@ -10,6 +10,7 @@ import (
 
 	"github.com/Parallels/prl-devops-service/config"
 	"github.com/Parallels/prl-devops-service/data/models"
+	"github.com/Parallels/prl-devops-service/drain"
 	"github.com/Parallels/prl-devops-service/errors"
 	"github.com/Parallels/prl-devops-service/helpers"
 	api_models "github.com/Parallels/prl-devops-service/models"
@@ -111,9 +112,14 @@ func (s *OrchestratorService) GetHostHealthCheckState(host *models.OrchestratorH
 	if err != nil {
 		return "unhealthy"
 	}
-	if healthCheck.Status == "OK" {
+	switch healthCheck.Status {
+	case "OK":
 		return "healthy"
-	} else {
+	case drain.ProbeDraining:
+		// Task 07: a drained host is reachable and finishing its jobs — it
+		// parks out of host selection instead of flapping as unhealthy.
+		return DrainingState
+	default:
 		return "unhealthy"
 	}
 }

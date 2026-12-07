@@ -23,6 +23,7 @@ import (
 	"github.com/Parallels/prl-devops-service/config"
 	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/Parallels/prl-devops-service/data"
+	datainterfaces "github.com/Parallels/prl-devops-service/data/interfaces"
 	data_models "github.com/Parallels/prl-devops-service/data/models"
 	"github.com/Parallels/prl-devops-service/errors"
 	"github.com/Parallels/prl-devops-service/helpers"
@@ -86,6 +87,12 @@ type ParallelsService struct {
 	// findSystemVms overrides the full-system GetVms scan used by
 	// findVmInCacheAndSystem in tests; nil means "use the real GetVms".
 	findSystemVms func(basecontext.ApiContext, string) ([]models.ParallelsVM, error)
+	// runPrlctl overrides execution of the v2 device commands (vm_devices.go)
+	// in tests; nil means "use the real helpers.ExecuteWithOutput".
+	runPrlctl func(basecontext.ApiContext, string, []string) (stdout, stderr string, exit int, err error)
+	// getVmLive overrides GetVmLive for the v2 device operations in tests;
+	// nil means "use the real s.GetVmLive".
+	getVmLive func(basecontext.ApiContext, string) (*models.ParallelsVM, error)
 	// ipPokeWorkers holds the cancel funcs of the per-VM IP poke workers (ip_worker.go).
 	ipPokeWorkers map[string]context.CancelFunc
 	// ipProbeWait / ipProbeNow are injectable timing hooks used by the IP poke
@@ -107,12 +114,20 @@ type ParallelsService struct {
 	macReservations  map[string]string // operation ID -> VM ID (empty before registration)
 	// vmAdmissionMu guards the per-host VM count limit reservations: vmCreateSlots for
 	// creates/clones in flight, vmStartSlots for starts in flight (vm_capacity.go).
-	vmAdmissionMu sync.Mutex
-	vmCreateSlots map[string]struct{}
-	vmStartSlots  map[string]struct{}
+	// vmCapacitySlots holds the CPU/memory a create has been admitted for and has not
+	// applied yet; it is guarded by the same mutex because the two gates are evaluated
+	// for the same create and must not interleave a half-admitted operation.
+	vmAdmissionMu   sync.Mutex
+	vmCreateSlots   map[string]struct{}
+	vmStartSlots    map[string]struct{}
+	vmCapacitySlots map[string]capacityCharge
 	// vmInventoryFn overrides the VM inventory used by the VM count limit in tests;
 	// nil means "use the live prlctl inventory".
-	vmInventoryFn    func(basecontext.ApiContext) ([]models.ParallelsVM, error)
+	vmInventoryFn func(basecontext.ApiContext) ([]models.ParallelsVM, error)
+	// hostCapacityFn overrides the machine totals the CPU/memory admission gate
+	// compares against in tests; nil means "ask the system service", which is where
+	// GetHardwareUsage takes them from as well.
+	hostCapacityFn   func(basecontext.ApiContext) (*models.SystemHardwareInfo, error)
 	executable       string
 	serverExecutable string
 	Info             *models.ParallelsDesktopInfo
@@ -127,7 +142,7 @@ type ParallelsService struct {
 	cancelFunc       context.CancelFunc
 	listenerCtx      context.Context
 	processLauncher  processlauncher.ProcessLauncher
-	databaseService  *data.JsonDatabase
+	databaseService  datainterfaces.DatabaseService // T11: was the concrete *data.JsonDatabase, which the provider injected as nil in SQL mode ⇒ snapshot mirror dead + boot error noise; only the two interface methods are used
 }
 
 func Get(ctx basecontext.ApiContext) *ParallelsService {
@@ -193,7 +208,7 @@ func (s *ParallelsService) Name() string {
 	return "parallels_desktop"
 }
 
-func (s *ParallelsService) SetDatabaseService(dbService *data.JsonDatabase) {
+func (s *ParallelsService) SetDatabaseService(dbService datainterfaces.DatabaseService) {
 	s.databaseService = dbService
 }
 
@@ -635,6 +650,22 @@ func (s *ParallelsService) Installed() bool {
 
 func (s *ParallelsService) IsLicensed() bool {
 	return s.isLicensed
+}
+
+// RefreshInfo clears the cached hardware/license snapshot and re-probes
+// prlsrvctl. InitServices calls GetInfo once at boot; a license activated
+// after service start (fresh install, reinstallation) would otherwise stay
+// invisible for the whole process lifetime, since GetInfo short-circuits on
+// the cached Info. isLicensed keeps its sticky semantics: it is only set true
+// on a valid license, so a transient probe failure cannot tear down an
+// established availability state.
+func (s *ParallelsService) RefreshInfo() {
+	s.Lock()
+	defer s.Unlock()
+	s.Info = nil
+	if _, err := s.GetInfo(); err != nil {
+		s.ctx.LogWarnf("Parallels Desktop info refresh failed: %v", err)
+	}
 }
 
 func (s *ParallelsService) updateVmInCache(ctx basecontext.ApiContext, newVm *models.ParallelsVM, syncStartTime time.Time) {
@@ -2265,6 +2296,19 @@ func (s *ParallelsService) SetVmDeviceOperation(ctx basecontext.ApiContext, vm *
 	case "set":
 		cmd.Args = append(cmd.Args, "--device-set", op.Value)
 		cmd.Args = append(cmd.Args, op.GetCmdArgs()...)
+	case "remove":
+		// Never op.GetCmdArgs() here: remove is built from the strict
+		// allow-list in vm_devices_v1.go so no unrelated prlctl flag can ride
+		// along. Options are free-form passthrough and mean nothing for a
+		// removal — reject them outright.
+		if len(op.Options) > 0 {
+			return errors.NewWithCode("options are not allowed on device remove", 400)
+		}
+		delArgs, err := buildV1DeviceDelArgs(op.Value, op.Flags)
+		if err != nil {
+			return err
+		}
+		cmd.Args = append(cmd.Args, delArgs...)
 	case "connect":
 		cmd.Args = append(cmd.Args, "--device-connect", op.Value)
 	case "disconnect":
@@ -2775,6 +2819,45 @@ func (s *ParallelsService) RunCustomCommand(ctx basecontext.ApiContext, vm *mode
 	return nil
 }
 
+// accumulateVmHardwareUsage adds one VM's reserved hardware to the capacity
+// snapshot. Every disk in the dynamic hardware hdd map counts toward DiskSize,
+// not just the first slot, so disks added with --device-add hdd are fully
+// charged against host capacity.
+func accumulateVmHardwareUsage(result *models.SystemUsageResponse, vm models.ParallelsVM) error {
+	running := vm.State == "running"
+	target := result.TotalReserved
+	if running {
+		target = result.TotalInUse
+	}
+	if target == nil {
+		target = &models.SystemUsageItem{}
+		if running {
+			result.TotalInUse = target
+		} else {
+			result.TotalReserved = target
+		}
+	}
+
+	target.LogicalCpuCount += vm.Hardware.CPU.Cpus
+	memorySizeInt, err := helpers.GetSizeByteFromString(vm.Hardware.Memory.Size)
+	if err != nil {
+		return err
+	}
+	target.MemorySize += helpers.ConvertByteToMegabyte(memorySizeInt)
+	for _, disk := range vm.Hardware.Hdds {
+		if disk.Size == "" {
+			continue
+		}
+		hddSizeInt, err := helpers.GetSizeByteFromString(disk.Size)
+		if err != nil {
+			return err
+		}
+		target.DiskSize += helpers.ConvertByteToMegabyte(hddSizeInt)
+	}
+
+	return nil
+}
+
 func (s *ParallelsService) GetHardwareUsage(ctx basecontext.ApiContext) (*models.SystemUsageResponse, error) {
 	result := &models.SystemUsageResponse{
 		TotalInUse:     &models.SystemUsageItem{},
@@ -2790,40 +2873,8 @@ func (s *ParallelsService) GetHardwareUsage(ctx basecontext.ApiContext) (*models
 	}
 
 	for _, vm := range vms {
-		if vm.State == "running" {
-			if result.TotalInUse == nil {
-				result.TotalInUse = &models.SystemUsageItem{}
-			}
-			result.TotalInUse.LogicalCpuCount += vm.Hardware.CPU.Cpus
-			memorySizeInt, err := helpers.GetSizeByteFromString(vm.Hardware.Memory.Size)
-			if err != nil {
-				return nil, err
-			}
-			result.TotalInUse.MemorySize += helpers.ConvertByteToMegabyte(memorySizeInt)
-			if vm.Hardware.Hdd0.Size != "" {
-				hddSizeInt, err := helpers.GetSizeByteFromString(vm.Hardware.Hdd0.Size)
-				if err != nil {
-					return nil, err
-				}
-				result.TotalInUse.DiskSize += helpers.ConvertByteToMegabyte(hddSizeInt)
-			}
-		} else {
-			if result.TotalReserved == nil {
-				result.TotalReserved = &models.SystemUsageItem{}
-			}
-			result.TotalReserved.LogicalCpuCount += vm.Hardware.CPU.Cpus
-			memorySizeInt, err := helpers.GetSizeByteFromString(vm.Hardware.Memory.Size)
-			if err != nil {
-				return nil, err
-			}
-			result.TotalReserved.MemorySize += helpers.ConvertByteToMegabyte(memorySizeInt)
-			if vm.Hardware.Hdd0.Size != "" {
-				hddSizeInt, err := helpers.GetSizeByteFromString(vm.Hardware.Hdd0.Size)
-				if err != nil {
-					return nil, err
-				}
-				result.TotalReserved.DiskSize += helpers.ConvertByteToMegabyte(hddSizeInt)
-			}
+		if err := accumulateVmHardwareUsage(result, vm); err != nil {
+			return nil, err
 		}
 	}
 	// Derive the IDs from the same inventory snapshot as CPU and memory.
@@ -2846,6 +2897,11 @@ func (s *ParallelsService) GetHardwareUsage(ctx basecontext.ApiContext) (*models
 	result.TotalVms = CountVmsForMode(vms, constants.MAX_VMS_PER_HOST_MODE_ANY)
 	result.RunningVms = CountVmsForMode(vms, constants.MAX_VMS_PER_HOST_MODE_RUNNING)
 	result.PendingVms = s.PendingVmSlots()
+	// The CPU/memory an in-flight create has already been admitted for. Without it the
+	// snapshot only changes at the next probe, and two creates a second apart see the
+	// same free capacity; both publish 0 while the host gate is disabled.
+	result.PendingCpu = s.PendingCpu()
+	result.PendingMemory = s.PendingMemory()
 	systemSrv := system.Get()
 	systemInfo, err := systemSrv.GetHardwareInfo(ctx)
 	if err != nil {

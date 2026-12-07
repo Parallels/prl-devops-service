@@ -193,6 +193,26 @@ categories:
           path: /v1/catalog/{catalogId}/{version}/{architecture}/metadata
           description: This endpoint atomically updates description, tags, required claims, and required roles for a catalog manifest version. Omit a field to leave it unchanged.
           title: Updates metadata for a catalog manifest version
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack-get
+          method: get
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+          description: The identity comes from the URL; the file is derived from it, never supplied by the caller.
+          title: Downloads a catalog machine pack
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata-get
+          method: get
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+          description: Streams the metadata JSON of a catalog machine stored in this node's local catalog directory.
+          title: Downloads a catalog machine metadata file
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack-put
+          method: put
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+          description: registered first, and X-Package-Checksum must carry the MD5 of the bytes sent.
+          title: Uploads a catalog machine pack
+        - anchor: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata-put
+          method: put
+          path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+          description: Stores the metadata JSON of a catalog machine in this node's local catalog directory.
+          title: Uploads a catalog machine metadata file
     - name: CatalogManagers
       path: catalogmanagers
       endpoints:
@@ -471,6 +491,36 @@ categories:
           path: /v1/machines/{id}/snapshots/{snapshot_id}/revert
           description: This endpoint reverts a virtual machine to a snapshot
           title: Reverts a virtual machine to a snapshot
+        - anchor: /v2/machines/{id}/devices-get
+          method: get
+          path: /v2/machines/{id}/devices
+          description: Returns every device of the virtual machine in the normalised v2 shape, plus the boot order and the VM state. Reads come from a live prlctl read, not a cache.
+          title: List virtual machine devices
+        - anchor: /v2/machines/{id}/devices/{name}-get
+          method: get
+          path: /v2/machines/{id}/devices/{name}
+          description: Returns one device by its prlctl name (hdd0, cdrom1, net0, serial0, sound0, usb).
+          title: Get a virtual machine device
+        - anchor: /v2/machines/{id}/devices-post
+          method: post
+          path: /v2/machines/{id}/devices
+          description: Creates one device. Body carries the type and exactly one matching sub-object (hdd/cdrom/net/serial/sound); usb has none. hdd needs exactly one of size_mb or image; adding a sound or usb device when one exists returns 409 already_exists. A device added while the VM runs is answered with requires_restart=true.
+          title: Add a virtual machine device
+        - anchor: /v2/machines/{id}/devices/{name}-patch
+          method: patch
+          path: /v2/machines/{id}/devices/{name}
+          description: Enables/disables any device or updates the mutable fields of the type matching the name. Growing an hdd (size_mb) requires the VM stopped; shrinking is refused (400). Equal size is reported as no change (400), not a silent no-op.
+          title: Update a virtual machine device
+        - anchor: /v2/machines/{id}/devices/{name}-delete
+          method: delete
+          path: /v2/machines/{id}/devices/{name}
+          description: Removes one device. image defaults to detach (the device disappears, the file stays). image=destroy also deletes the hdd image file; image=destroy_force skips prlctl safety checks and additionally requires confirm=<device name>. Removing the only disk of an offline snapshot is refused by prlctl (409 snapshot_in_use, naming the snapshots); removing a disk referenced by snapshots without force also answers 409 snapshot_in_use rather than corrupting them. ISOs are detached, never deleted.
+          title: Remove a virtual machine device
+        - anchor: /v2/machines/{id}/devices/{name}/disconnect-post
+          method: post
+          path: /v2/machines/{id}/devices/{name}/disconnect
+          description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial device. On a VM that has pending changes prlctl refuses the live switch: 409 restart_required, the change applies at the next boot.'
+          title: Connect or disconnect a virtual machine device
     - name: Orchestrator
       path: orchestrator
       endpoints:
@@ -859,6 +909,66 @@ categories:
           path: /v1/orchestrator/machines/check
           description: Evaluates the VM scheduling decision factor against the registered hosts. Requirements are resolved from a catalog manifest (catalog_id + version + architecture, served by a catalog manager) or provided directly in the body. The response is slim when resources are sufficient and carries the full per-host missing-resource detail when no host qualifies.
           title: Check host requirements before creating a virtual machine
+        - anchor: /v2/orchestrator/machines/{id}/devices-get
+          method: get
+          path: /v2/orchestrator/machines/{id}/devices
+          description: Forwards to the VM's host and returns its answer unchanged.
+          title: List virtual machine devices (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices/{name}-get
+          method: get
+          path: /v2/orchestrator/machines/{id}/devices/{name}
+          description: Forwards to the VM's host and returns its answer unchanged.
+          title: Get a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices-post
+          method: post
+          path: /v2/orchestrator/machines/{id}/devices
+          description: Forwards to the VM's host; the host's 201 body is returned unchanged.
+          title: Add a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices/{name}-patch
+          method: patch
+          path: /v2/orchestrator/machines/{id}/devices/{name}
+          description: Forwards to the VM's host and returns its answer unchanged.
+          title: Update a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices/{name}-delete
+          method: delete
+          path: /v2/orchestrator/machines/{id}/devices/{name}
+          description: Forwards to the VM's host; image modes and the snapshot_in_use refusal behave exactly as on the host.
+          title: Remove a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/machines/{id}/devices/{name}/disconnect-post
+          method: post
+          path: /v2/orchestrator/machines/{id}/devices/{name}/disconnect
+          description: Forwards to the VM's host and returns its answer unchanged.
+          title: Connect or disconnect a virtual machine device (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices-get
+          method: get
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices
+          description: Forwards to the named host and returns its answer unchanged.
+          title: List virtual machine devices on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}-get
+          method: get
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+          description: Forwards to the named host and returns its answer unchanged.
+          title: Get a virtual machine device on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices-post
+          method: post
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices
+          description: Forwards to the named host; the host's 201 body is returned unchanged.
+          title: Add a virtual machine device on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}-patch
+          method: patch
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+          description: Forwards to the named host and returns its answer unchanged.
+          title: Update a virtual machine device on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}-delete
+          method: delete
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+          description: Forwards to the named host; image modes and the snapshot_in_use refusal behave exactly as on the host.
+          title: Remove a virtual machine device on a host (orchestrator)
+        - anchor: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect-post
+          method: post
+          path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect
+          description: Forwards to the named host and returns its answer unchanged.
+          title: Connect or disconnect a virtual machine device on a host (orchestrator)
     - name: Packer Templates
       path: packer_templates
       endpoints:
@@ -993,6 +1103,74 @@ categories:
           path: '/v1/auth/roles/{id}/claims/{claim_id} '
           description: This endpoint removes a claim from a role
           title: Removes a claim from a role
+    - name: Settings
+      path: settings
+      endpoints:
+        - anchor: /v1/settings/definitions-get
+          method: get
+          path: /v1/settings/definitions
+          description: 'Returns the curated definitions: type, default, allow-list, applies_to and requires_restart per key. Static metadata — stored values and effective answers live under /settings/values.'
+          title: Gets the settings catalog
+        - anchor: /v1/settings/values-get
+          method: get
+          path: /v1/settings/values
+          description: 'Stored overrides plus this node''s effective view (value + source + shadowing), drift rows and the node posture block. On the orchestrator: every stored scope (orchestrator/hosts/host:<id>) with the orchestrator''s own effective answers. On a host: the managed and local layers with the host''s effective answers.'
+          title: Gets the settings state
+        - anchor: /v1/settings/values/{key}-put
+          method: put
+          path: /v1/settings/values/{key}
+          description: 'Writes the host''s LOCAL layer — no scope in the path, it is always "us". Orchestrator-managed keys keep winning (marked shadowed_by) and local edits survive every sync. Orchestrator-owned values are written under /orchestrator/settings/values. Body: {"value":"..."}'
+          title: Sets a local setting on this host
+        - anchor: /v1/settings/values/{key}-delete
+          method: delete
+          path: /v1/settings/values/{key}
+          description: 'Drops the host''s LOCAL override (the next layer answers: managed, env, config file or catalog default). 404 when no local override was stored.'
+          title: Removes a local setting from this host
+        - anchor: /v1/orchestrator/settings/values/{key}-put
+          method: put
+          path: /v1/orchestrator/settings/values/{key}
+          description: 'The orchestrator''s own values — scope=orchestrator, the layer that wins over its local layer and shadows env/file/default for the orchestrator process. Applied live, no restart. Pass ?node=<machine-id> to address one replica''s own layer instead (scope node:<machine-id>, the machine_id reported by /v1/config/hardware) — required for ORCHESTRATOR_NODE_ID, which is refused in the shared scope because every replica attached to this database would otherwise read the same identity. Body: {"value":"..."}'
+          title: Sets a setting on the orchestrator node
+        - anchor: /v1/orchestrator/settings/values/{key}-delete
+          method: delete
+          path: /v1/orchestrator/settings/values/{key}
+          description: Drops the orchestrator's own override (env, config file or catalog default take over again). Accepts the same ?node=<machine-id> addressing as the write.
+          title: Removes a setting from the orchestrator node
+        - anchor: /v1/orchestrator/hosts/settings/values/{key}-put
+          method: put
+          path: /v1/orchestrator/hosts/settings/values/{key}
+          description: 'Value for ALL hosts (the tier every per-host override wins over). Applied by the sync engine on its next push. Body: {"value":"..."}'
+          title: Sets a hosts-global setting
+        - anchor: /v1/orchestrator/hosts/settings/values/{key}-delete
+          method: delete
+          path: /v1/orchestrator/hosts/settings/values/{key}
+          description: Drops the hosts-global override (hosts fall back to the catalog default unless a per-host override exists).
+          title: Removes a hosts-global setting
+        - anchor: /v1/orchestrator/hosts/{hostId}/settings/values/{key}-put
+          method: put
+          path: /v1/orchestrator/hosts/{hostId}/settings/values/{key}
+          description: 'Override for a single host (wins over the hosts-global tier). Applied by the sync engine on its next push. Body: {"value":"..."}'
+          title: Sets a per-host setting
+        - anchor: /v1/orchestrator/hosts/{hostId}/settings/values/{key}-delete
+          method: delete
+          path: /v1/orchestrator/hosts/{hostId}/settings/values/{key}
+          description: Drops the per-host override (the hosts-global tier takes over).
+          title: Removes a per-host setting
+        - anchor: /v1/orchestrator/hosts/{hostId}/settings/values-get
+          method: get
+          path: /v1/orchestrator/hosts/{hostId}/settings/values
+          description: Shows exactly what the given host will hold after the next successful sync (hosts-global plus per-host overrides, host wins) together with its drift state.
+          title: Gets a host's resolved settings values
+        - anchor: /v1/orchestrator/settings/sync-post
+          method: post
+          path: /v1/orchestrator/settings/sync
+          description: 'Immediately pushes the current managed bundles to all hosts or to a single host ("host:<hostId>"). Idempotent: hosts already holding the current bundle answer unchanged.'
+          title: Syncs settings to hosts
+        - anchor: /v1/settings/apply-post
+          method: post
+          path: /v1/settings/apply
+          description: 'Orchestrator-only push channel: replaces this node''s managed layer wholesale (local layer untouched). Idempotent — a bundle whose hash already matches answers unchanged. Unknown keys, orchestrator-only keys and hash mismatches are rejected.'
+          title: Applies a managed settings bundle
     - name: SSH
       path: ssh
       endpoints:
@@ -4184,6 +4362,412 @@ endpoints:
               url := "http://localhost/api/v1/catalog/{catalogId}/{version}/{architecture}/metadata"
               method := "put"
               payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Downloads a catalog machine pack
+      description: The identity comes from the URL; the file is derived from it, never supplied by the caller.
+      requires_authorization: true
+      category: Catalogs
+      category_path: catalogs
+      path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+      method: get
+      parameters:
+        - name: catalogId
+          required: true
+          type: path
+          value_type: string
+          description: Catalog ID
+        - name: version
+          required: true
+          type: path
+          value_type: string
+          description: Version
+        - name: architecture
+          required: true
+          type: path
+          value_type: string
+          description: Architecture
+      response_blocks:
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "403"
+          code_description: Forbidden
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/pack' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/pack");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/pack"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Downloads a catalog machine metadata file
+      description: Streams the metadata JSON of a catalog machine stored in this node's local catalog directory.
+      requires_authorization: true
+      category: Catalogs
+      category_path: catalogs
+      path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+      method: get
+      parameters:
+        - name: catalogId
+          required: true
+          type: path
+          value_type: string
+          description: Catalog ID
+        - name: version
+          required: true
+          type: path
+          value_type: string
+          description: Version
+        - name: architecture
+          required: true
+          type: path
+          value_type: string
+          description: Architecture
+      response_blocks:
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "403"
+          code_description: Forbidden
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Uploads a catalog machine pack
+      description: registered first, and X-Package-Checksum must carry the MD5 of the bytes sent.
+      requires_authorization: true
+      category: Catalogs
+      category_path: catalogs
+      path: /v1/catalog/local/{catalogId}/{version}/{architecture}/pack
+      method: put
+      parameters:
+        - name: catalogId
+          required: true
+          type: path
+          value_type: string
+          description: Catalog ID
+        - name: version
+          required: true
+          type: path
+          value_type: string
+          description: Version
+        - name: architecture
+          required: true
+          type: path
+          value_type: string
+          description: Architecture
+        - name: X-Package-Checksum
+          required: false
+          type: header
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.ApiCommonResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "403"
+          code_description: Forbidden
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "413"
+          code_description: Request Entity Too Large
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "422"
+          code_description: Unprocessable Entity
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/pack' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Put, "http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/pack");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/pack"
+              method := "put"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Uploads a catalog machine metadata file
+      description: Stores the metadata JSON of a catalog machine in this node's local catalog directory.
+      requires_authorization: true
+      category: Catalogs
+      category_path: catalogs
+      path: /v1/catalog/local/{catalogId}/{version}/{architecture}/metadata
+      method: put
+      parameters:
+        - name: catalogId
+          required: true
+          type: path
+          value_type: string
+          description: Catalog ID
+        - name: version
+          required: true
+          type: path
+          value_type: string
+          description: Version
+        - name: architecture
+          required: true
+          type: path
+          value_type: string
+          description: Architecture
+        - name: X-Package-Checksum
+          required: false
+          type: header
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.ApiCommonResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "403"
+          code_description: Forbidden
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "413"
+          code_description: Request Entity Too Large
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "422"
+          code_description: Unprocessable Entity
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Put, "http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/catalog/local/{catalogId}/{version}/{architecture}/metadata"
+              method := "put"
               client := &http.Client{}
               req, err := http.NewRequest(method, url, payload)
               if err != nil {
@@ -8121,6 +8705,572 @@ endpoints:
               url := "http://localhost/api/v1/machines/{id}/snapshots/{snapshot_id}/revert"
               method := "post"
               payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: List virtual machine devices
+      description: Returns every device of the virtual machine in the normalised v2 shape, plus the boot order and the VM state. Reads come from a live prlctl read, not a cache.
+      requires_authorization: true
+      category: Machines
+      category_path: machines
+      path: /v2/machines/{id}/devices
+      method: get
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceList
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/machines/{id}/devices' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v2/machines/{id}/devices");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/machines/{id}/devices"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Get a virtual machine device
+      description: Returns one device by its prlctl name (hdd0, cdrom1, net0, serial0, sound0, usb).
+      requires_authorization: true
+      category: Machines
+      category_path: machines
+      path: /v2/machines/{id}/devices/{name}
+      method: get
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name (hdd0, cdrom1, net0, serial0, sound0, usb)
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDevice
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/machines/{id}/devices/{name}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v2/machines/{id}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/machines/{id}/devices/{name}"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Add a virtual machine device
+      description: Creates one device. Body carries the type and exactly one matching sub-object (hdd/cdrom/net/serial/sound); usb has none. hdd needs exactly one of size_mb or image; adding a sound or usb device when one exists returns 409 already_exists. A device added while the VM runs is answered with requires_restart=true.
+      requires_authorization: true
+      category: Machines
+      category_path: machines
+      path: /v2/machines/{id}/devices
+      method: post
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: request
+          required: false
+          type: body
+          value_type: object
+          description: Device to add
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "201"
+          code_description: Created
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/machines/{id}/devices' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v2/machines/{id}/devices");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/machines/{id}/devices"
+              method := "post"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Update a virtual machine device
+      description: Enables/disables any device or updates the mutable fields of the type matching the name. Growing an hdd (size_mb) requires the VM stopped; shrinking is refused (400). Equal size is reported as no change (400), not a silent no-op.
+      requires_authorization: true
+      category: Machines
+      category_path: machines
+      path: /v2/machines/{id}/devices/{name}
+      method: patch
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+        - name: request
+          required: false
+          type: body
+          value_type: object
+          description: Fields to change
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/machines/{id}/devices/{name}' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Patch, "http://localhost/api/v2/machines/{id}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/machines/{id}/devices/{name}"
+              method := "patch"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Remove a virtual machine device
+      description: Removes one device. image defaults to detach (the device disappears, the file stays). image=destroy also deletes the hdd image file; image=destroy_force skips prlctl safety checks and additionally requires confirm=<device name>. Removing the only disk of an offline snapshot is refused by prlctl (409 snapshot_in_use, naming the snapshots); removing a disk referenced by snapshots without force also answers 409 snapshot_in_use rather than corrupting them. ISOs are detached, never deleted.
+      requires_authorization: true
+      category: Machines
+      category_path: machines
+      path: /v2/machines/{id}/devices/{name}
+      method: delete
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+        - name: image
+          required: false
+          type: query
+        - name: confirm
+          required: false
+          type: query
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/machines/{id}/devices/{name}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "http://localhost/api/v2/machines/{id}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/machines/{id}/devices/{name}"
+              method := "delete"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Connect or disconnect a virtual machine device
+      description: 'Attaches (connect) or detaches (disconnect) a cdrom or serial device. On a VM that has pending changes prlctl refuses the live switch: 409 restart_required, the change applies at the next boot.'
+      requires_authorization: true
+      category: Machines
+      category_path: machines
+      path: /v2/machines/{id}/devices/{name}/disconnect
+      method: post
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/machines/{id}/devices/{name}/disconnect' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v2/machines/{id}/devices/{name}/disconnect");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/machines/{id}/devices/{name}/disconnect"
+              method := "post"
               client := &http.Client{}
               req, err := http.NewRequest(method, url, payload)
               if err != nil {
@@ -14645,6 +15795,1168 @@ endpoints:
             }
           title: Go
           language: go
+    - title: List virtual machine devices (orchestrator)
+      description: Forwards to the VM's host and returns its answer unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/machines/{id}/devices
+      method: get
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceList
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/machines/{id}/devices' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v2/orchestrator/machines/{id}/devices");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/machines/{id}/devices"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Get a virtual machine device (orchestrator)
+      description: Forwards to the VM's host and returns its answer unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/machines/{id}/devices/{name}
+      method: get
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDevice
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Add a virtual machine device (orchestrator)
+      description: Forwards to the VM's host; the host's 201 body is returned unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/machines/{id}/devices
+      method: post
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: request
+          required: false
+          type: body
+          value_type: object
+          description: Device to add
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "201"
+          code_description: Created
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/machines/{id}/devices' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v2/orchestrator/machines/{id}/devices");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/machines/{id}/devices"
+              method := "post"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Update a virtual machine device (orchestrator)
+      description: Forwards to the VM's host and returns its answer unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/machines/{id}/devices/{name}
+      method: patch
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+        - name: request
+          required: false
+          type: body
+          value_type: object
+          description: Fields to change
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Patch, "http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}"
+              method := "patch"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Remove a virtual machine device (orchestrator)
+      description: Forwards to the VM's host; image modes and the snapshot_in_use refusal behave exactly as on the host.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/machines/{id}/devices/{name}
+      method: delete
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+        - name: image
+          required: false
+          type: query
+        - name: confirm
+          required: false
+          type: query
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}"
+              method := "delete"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Connect or disconnect a virtual machine device (orchestrator)
+      description: Forwards to the VM's host and returns its answer unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/machines/{id}/devices/{name}/disconnect
+      method: post
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}/disconnect' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}/disconnect");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/machines/{id}/devices/{name}/disconnect"
+              method := "post"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: List virtual machine devices on a host (orchestrator)
+      description: Forwards to the named host and returns its answer unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices
+      method: get
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Host ID or name
+        - name: vmId
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceList
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Get a virtual machine device on a host (orchestrator)
+      description: Forwards to the named host and returns its answer unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+      method: get
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Host ID or name
+        - name: vmId
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDevice
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Add a virtual machine device on a host (orchestrator)
+      description: Forwards to the named host; the host's 201 body is returned unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices
+      method: post
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Host ID or name
+        - name: vmId
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: request
+          required: false
+          type: body
+          value_type: object
+          description: Device to add
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "201"
+          code_description: Created
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices"
+              method := "post"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Update a virtual machine device on a host (orchestrator)
+      description: Forwards to the named host and returns its answer unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+      method: patch
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Host ID or name
+        - name: vmId
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+        - name: request
+          required: false
+          type: body
+          value_type: object
+          description: Fields to change
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Patch, "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}"
+              method := "patch"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Remove a virtual machine device on a host (orchestrator)
+      description: Forwards to the named host; image modes and the snapshot_in_use refusal behave exactly as on the host.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}
+      method: delete
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Host ID or name
+        - name: vmId
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+        - name: image
+          required: false
+          type: query
+        - name: confirm
+          required: false
+          type: query
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}"
+              method := "delete"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Connect or disconnect a virtual machine device on a host (orchestrator)
+      description: Forwards to the named host and returns its answer unchanged.
+      requires_authorization: true
+      category: Orchestrator
+      category_path: orchestrator
+      path: /v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect
+      method: post
+      parameters:
+        - name: id
+          required: true
+          type: path
+          value_type: string
+          description: Host ID or name
+        - name: vmId
+          required: true
+          type: path
+          value_type: string
+          description: Machine ID or name
+        - name: name
+          required: true
+          type: path
+          value_type: string
+          description: Device name
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.VmDeviceMutationResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "409"
+          code_description: Conflict
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v2/orchestrator/hosts/{id}/machines/{vmId}/devices/{name}/disconnect"
+              method := "post"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
     - title: Gets all the packer templates
       description: This endpoint returns all the packer templates. **DEPRECATED:** This endpoint will be deprecated in the future, please upgrade your calls to use the catalog service, see https://parallels.github.io/prl-devops-service/docs/devops/catalog/overview/
       requires_authorization: true
@@ -16609,6 +18921,1080 @@ endpoints:
             func main() {
               url := "http://localhost/api/v1/auth/roles/{id}/claims/{claim_id} "
               method := "delete"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Gets the settings catalog
+      description: 'Returns the curated definitions: type, default, allow-list, applies_to and requires_restart per key. Static metadata — stored values and effective answers live under /settings/values.'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/settings/definitions
+      method: get
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.SettingsDefinitionsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "503"
+          code_description: Service Unavailable
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/settings/definitions' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v1/settings/definitions");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/settings/definitions"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Gets the settings state
+      description: 'Stored overrides plus this node''s effective view (value + source + shadowing), drift rows and the node posture block. On the orchestrator: every stored scope (orchestrator/hosts/host:<id>) with the orchestrator''s own effective answers. On a host: the managed and local layers with the host''s effective answers.'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/settings/values
+      method: get
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.SettingsValuesResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "503"
+          code_description: Service Unavailable
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/settings/values' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v1/settings/values");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/settings/values"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Sets a local setting on this host
+      description: 'Writes the host''s LOCAL layer — no scope in the path, it is always "us". Orchestrator-managed keys keep winning (marked shadowed_by) and local edits survive every sync. Orchestrator-owned values are written under /orchestrator/settings/values. Body: {"value":"..."}'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/settings/values/{key}
+      method: put
+      parameters:
+        - name: key
+          required: true
+          type: path
+          value_type: string
+          description: Catalogued setting key
+        - name: value
+          required: false
+          type: body
+          value_type: object
+          description: Override value
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.SettingValueResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/settings/values/{key}' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Put, "http://localhost/api/v1/settings/values/{key}");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/settings/values/{key}"
+              method := "put"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Removes a local setting from this host
+      description: 'Drops the host''s LOCAL override (the next layer answers: managed, env, config file or catalog default). 404 when no local override was stored.'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/settings/values/{key}
+      method: delete
+      parameters:
+        - name: key
+          required: true
+          type: path
+          value_type: string
+          description: Catalogued setting key
+      response_blocks:
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/settings/values/{key}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "http://localhost/api/v1/settings/values/{key}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/settings/values/{key}"
+              method := "delete"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Sets a setting on the orchestrator node
+      description: 'The orchestrator''s own values — scope=orchestrator, the layer that wins over its local layer and shadows env/file/default for the orchestrator process. Applied live, no restart. Pass ?node=<machine-id> to address one replica''s own layer instead (scope node:<machine-id>, the machine_id reported by /v1/config/hardware) — required for ORCHESTRATOR_NODE_ID, which is refused in the shared scope because every replica attached to this database would otherwise read the same identity. Body: {"value":"..."}'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/orchestrator/settings/values/{key}
+      method: put
+      parameters:
+        - name: key
+          required: true
+          type: path
+          value_type: string
+          description: Catalogued setting key
+        - name: node
+          required: false
+          type: query
+        - name: value
+          required: false
+          type: body
+          value_type: object
+          description: Override value
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.SettingValueResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/orchestrator/settings/values/{key}' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Put, "http://localhost/api/v1/orchestrator/settings/values/{key}");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/orchestrator/settings/values/{key}"
+              method := "put"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Removes a setting from the orchestrator node
+      description: Drops the orchestrator's own override (env, config file or catalog default take over again). Accepts the same ?node=<machine-id> addressing as the write.
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/orchestrator/settings/values/{key}
+      method: delete
+      parameters:
+        - name: key
+          required: true
+          type: path
+          value_type: string
+          description: Catalogued setting key
+        - name: node
+          required: false
+          type: query
+      response_blocks:
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/orchestrator/settings/values/{key}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "http://localhost/api/v1/orchestrator/settings/values/{key}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/orchestrator/settings/values/{key}"
+              method := "delete"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Sets a hosts-global setting
+      description: 'Value for ALL hosts (the tier every per-host override wins over). Applied by the sync engine on its next push. Body: {"value":"..."}'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/orchestrator/hosts/settings/values/{key}
+      method: put
+      parameters:
+        - name: key
+          required: true
+          type: path
+          value_type: string
+          description: Catalogued setting key
+        - name: value
+          required: false
+          type: body
+          value_type: object
+          description: Override value
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.SettingValueResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/orchestrator/hosts/settings/values/{key}' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Put, "http://localhost/api/v1/orchestrator/hosts/settings/values/{key}");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/orchestrator/hosts/settings/values/{key}"
+              method := "put"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Removes a hosts-global setting
+      description: Drops the hosts-global override (hosts fall back to the catalog default unless a per-host override exists).
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/orchestrator/hosts/settings/values/{key}
+      method: delete
+      parameters:
+        - name: key
+          required: true
+          type: path
+          value_type: string
+          description: Catalogued setting key
+      response_blocks:
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/orchestrator/hosts/settings/values/{key}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "http://localhost/api/v1/orchestrator/hosts/settings/values/{key}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/orchestrator/hosts/settings/values/{key}"
+              method := "delete"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Sets a per-host setting
+      description: 'Override for a single host (wins over the hosts-global tier). Applied by the sync engine on its next push. Body: {"value":"..."}'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/orchestrator/hosts/{hostId}/settings/values/{key}
+      method: put
+      parameters:
+        - name: hostId
+          required: true
+          type: path
+          value_type: string
+          description: Host ID
+        - name: key
+          required: true
+          type: path
+          value_type: string
+          description: Catalogued setting key
+        - name: value
+          required: false
+          type: body
+          value_type: object
+          description: Override value
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.SettingValueResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values/{key}' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Put, "http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values/{key}");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values/{key}"
+              method := "put"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Removes a per-host setting
+      description: Drops the per-host override (the hosts-global tier takes over).
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/orchestrator/hosts/{hostId}/settings/values/{key}
+      method: delete
+      parameters:
+        - name: hostId
+          required: true
+          type: path
+          value_type: string
+          description: Host ID
+        - name: key
+          required: true
+          type: path
+          value_type: string
+          description: Catalogued setting key
+      response_blocks:
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values/{key}' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values/{key}");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values/{key}"
+              method := "delete"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Gets a host's resolved settings values
+      description: Shows exactly what the given host will hold after the next successful sync (hosts-global plus per-host overrides, host wins) together with its drift state.
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/orchestrator/hosts/{hostId}/settings/values
+      method: get
+      parameters:
+        - name: hostId
+          required: true
+          type: path
+          value_type: string
+          description: Host ID
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.SettingsHostValuesResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/orchestrator/hosts/{hostId}/settings/values"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Syncs settings to hosts
+      description: 'Immediately pushes the current managed bundles to all hosts or to a single host ("host:<hostId>"). Idempotent: hosts already holding the current bundle answer unchanged.'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/orchestrator/settings/sync
+      method: post
+      parameters:
+        - name: target
+          required: false
+          type: body
+          value_type: object
+          description: Sync target
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: '[]models.SettingsSyncResult'
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/orchestrator/settings/sync' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v1/orchestrator/settings/sync");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/orchestrator/settings/sync"
+              method := "post"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Applies a managed settings bundle
+      description: 'Orchestrator-only push channel: replaces this node''s managed layer wholesale (local layer untouched). Idempotent — a bundle whose hash already matches answers unchanged. Unknown keys, orchestrator-only keys and hash mismatches are rejected.'
+      requires_authorization: true
+      category: Settings
+      category_path: settings
+      path: /v1/settings/apply
+      method: post
+      parameters:
+        - name: bundle
+          required: false
+          type: body
+          value_type: object
+          description: Managed bundle
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.SettingsSyncResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.ApiErrorDiagnosticsResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/settings/apply' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v1/settings/apply");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/settings/apply"
+              method := "post"
+              payload := strings.NewReader(`{ object }`)
               client := &http.Client{}
               req, err := http.NewRequest(method, url, payload)
               if err != nil {

@@ -48,6 +48,17 @@ const (
 	DEFAULT_REVERSE_PROXY_HOST                   = "0.0.0.0"
 	DEFAULT_NOTIFICATION_REFRESH_INTERVAL_IN_SEC = 5
 	DEFAULT_VM_CACHE_REFRESH_INTERVAL_SECONDS    = 300 // 5 minutes
+	// DEFAULT_TLS_CERT_RELOAD_INTERVAL_SECONDS is how often the certificate
+	// source is re-checked (timer + stat/SHA-256 poll of the PEM files).
+	DEFAULT_TLS_CERT_RELOAD_INTERVAL_SECONDS = 60
+	// DEFAULT_CONFIG_RELOAD_INTERVAL_SECONDS is how often the configuration
+	// file is polled for change (stat + SHA-256). 0 disables the timer;
+	// explicit reloads (SIGHUP, admin endpoint) still apply.
+	DEFAULT_CONFIG_RELOAD_INTERVAL_SECONDS = 5
+
+	// DEFAULT_DRAIN_TIMEOUT_SECONDS bounds how long a drained node waits for
+	// its running jobs before a restart stops the wait (task 07 upgrade flow).
+	DEFAULT_DRAIN_TIMEOUT_SECONDS = 300
 
 	// ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS drives the orchestrator's dedicated
 	// live VM refetch loop (bypassing host caches). Defaults to 5 minutes, mirroring
@@ -73,6 +84,13 @@ const (
 	CACHE_MODE                     = "cache"
 	CORS_MODE                      = "cors"
 	VM_FORCE_CACHE_REFRESH         = true
+	SQL_DATABASE_MODE              = "sql_database" // runtime-derived: the SQL (GORM) backend is the live data layer
+	// PLACEMENT_MODE is runtime-derived too, and deliberately absent from
+	// VALID_MODULES: it reports that capacity admission is guarding dispatch, so
+	// it cannot be switched on by listing it in ENABLED_MODULES (which is what
+	// VALID_MODULES gates) — only by PLACEMENT_RESERVATION_ENABLED *and* the SQL
+	// data layer both being in place. Same reasoning as sql_database.
+	PLACEMENT_MODE = "placement"
 
 	DEFAULT_LOG_FILE_NAME = "prldevops.log"
 )
@@ -94,10 +112,21 @@ const (
 	HMAC_SECRET_ENV_VAR                                     = "HMAC_SECRET"
 	LOG_LEVEL_ENV_VAR                                       = "LOG_LEVEL"
 	ENCRYPTION_SECURITY_KEY_ENV_VAR                         = "ENCRYPTION_PRIVATE_KEY"
+	ENCRYPTION_AUTO_KEY_ENV_VAR                             = "ENCRYPTION_AUTO_KEY"
 	TLS_ENABLED_ENV_VAR                                     = "TLS_ENABLED"
 	TLS_PORT_ENV_VAR                                        = "TLS_PORT"
 	TLS_CERTIFICATE_ENV_VAR                                 = "TLS_CERTIFICATE"
 	TLS_PRIVATE_KEY_ENV_VAR                                 = "TLS_PRIVATE_KEY"
+	TLS_CERTIFICATE_SOURCE_ENV_VAR                          = "TLS_CERTIFICATE_SOURCE"
+	TLS_CERTIFICATE_FILE_ENV_VAR                            = "TLS_CERTIFICATE_FILE"
+	TLS_PRIVATE_KEY_FILE_ENV_VAR                            = "TLS_PRIVATE_KEY_FILE"
+	TLS_CERT_RELOAD_INTERVAL_ENV_VAR                        = "TLS_CERT_RELOAD_INTERVAL"
+	CONFIG_RELOAD_INTERVAL_SECONDS_ENV_VAR                  = "CONFIG_RELOAD_INTERVAL_SECONDS"
+	DRAIN_TIMEOUT_ENV_VAR                                   = "DRAIN_TIMEOUT"
+	TLS_KEYCHAIN_ENV_VAR                                    = "TLS_KEYCHAIN"
+	TLS_KEYCHAIN_IDENTITY_LABEL_ENV_VAR                     = "TLS_KEYCHAIN_IDENTITY_LABEL"
+	TLS_KEYCHAIN_IDENTITY_SHA1_ENV_VAR                      = "TLS_KEYCHAIN_IDENTITY_SHA1"
+	TLS_KEYCHAIN_ISSUER_CN_ENV_VAR                          = "TLS_KEYCHAIN_ISSUER_CN"
 	TLS_DISABLE_VALIDATION_ENV_VAR                          = "TLS_DISABLE_VALIDATION"
 	DISABLE_HTTP_WHEN_TLS_ENV_VAR                           = "DISABLE_HTTP_WHEN_TLS"
 	ROOT_PASSWORD_ENV_VAR                                   = "ROOT_PASSWORD"
@@ -111,6 +140,11 @@ const (
 	DATABASE_NUMBER_BACKUP_FILES_ENV_VAR                    = "DATABASE_NUMBER_BACKUP_FILES"
 	DATABASE_BACKUP_INTERVAL_ENV_VAR                        = "DATABASE_BACKUP_INTERVAL_MINUTES"
 	DATABASE_SAVE_INTERVAL_ENV_VAR                          = "DATABASE_SAVE_INTERVAL_MINUTES"
+	DB_TYPE_ENV_VAR                                         = "DB_TYPE"
+	DB_PATH_ENV_VAR                                         = "DB_PATH"
+	DB_DSN_ENV_VAR                                          = "DB_DSN"
+	DB_AUTO_MIGRATE_ENV_VAR                                 = "DB_AUTO_MIGRATE"
+	MIGRATE_DRY_RUN_ENV_VAR                                 = "DB_MIGRATE_DRY_RUN" // #424 AC-7 (env beats flag, Config.GetKey order)
 	CATALOG_CACHE_FOLDER_ENV_VAR                            = "CATALOG_CACHE_FOLDER"
 	CATALOG_CACHE_KEEP_FREE_DISK_SPACE_ENV_VAR              = "CATALOG_CACHE_KEEP_FREE_DISK_SPACE"
 	CATALOG_CACHE_MAX_SIZE_ENV_VAR                          = "CATALOG_CACHE_MAX_SIZE"
@@ -169,6 +203,15 @@ const (
 	CLONE_COMMAND                      = "clone"
 	INIT_ORCHESTRATOR_CLIENT_COMMAND   = "init-orchestrator-client"
 	REGISTER_WITH_ORCHESTRATOR_COMMAND = "register-with-orchestrator"
+	TLS_COMMAND                        = "tls"
+	TLS_INSPECT_SUBCOMMAND             = "inspect"
+	TLS_TRUST_SUBCOMMAND               = "trust"
+	KEYCHAIN_FLAG                      = "keychain"
+	KEYCHAIN_LABEL_FLAG                = "label"
+	KEYCHAIN_SHA1_FLAG                 = "sha1"
+	KEYCHAIN_ISSUER_CN_FLAG            = "issuer-cn"
+	TEAM_ID_FLAG                       = "team-id"
+	DRY_RUN_FLAG                       = "dry-run"
 
 	TEST_FLAG                       = "test"
 	TEST_CATALOG_PROVIDERS_FLAG     = "catalog-providers"
@@ -181,6 +224,7 @@ const (
 	PASSWORD_FLAG                   = "password"
 	USE_ORCHESTRATOR_RESOURCES_FLAG = "use-orchestrator-resources"
 	CONFIG_FILE_FLAG                = "config"
+	MIGRATE_DRY_RUN_FLAG            = "migrate-dry-run" // #424 AC-7; value-taking flag like every repo flag (--migrate-dry-run=true)
 	ORCHESTRATOR_URL_FLAG           = "orchestrator-url"
 	ORCHESTRATOR_TOKEN_FLAG         = "orchestrator-token"
 	HOST_NAME_FLAG                  = "host-name"
@@ -311,6 +355,11 @@ const (
 
 	EXECUTE_SSH_CLAIM = "EXECUTE_SSH"
 
+	// Settings Claims (centralized configuration service, orchestrator and host sides)
+	LIST_SETTINGS_CLAIM   = "LIST_SETTINGS"
+	UPDATE_SETTINGS_CLAIM = "UPDATE_SETTINGS"
+	SYNC_SETTINGS_CLAIM   = "SYNC_SETTINGS"
+
 	// Catalog Manager Claims
 	CATALOG_MANAGER_LIST_CLAIM       = "CATALOG_MANAGER_LIST"
 	CATALOG_MANAGER_LIST_OWN_CLAIM   = "CATALOG_MANAGER_LIST_OWN"
@@ -398,6 +447,9 @@ var AllSystemClaims = []string{
 	DELETE_REVERSE_PROXY_HOST_TCP_ROUTE_CLAIM,
 	UPDATE_REVERSE_PROXY_HOST_TCP_ROUTE_CLAIM,
 	EXECUTE_SSH_CLAIM,
+	LIST_SETTINGS_CLAIM,
+	UPDATE_SETTINGS_CLAIM,
+	SYNC_SETTINGS_CLAIM,
 	LIST_CACHE_CLAIM,
 	DELETE_CACHE_ITEM_CLAIM,
 	DELETE_ALL_CACHE_CLAIM,
@@ -487,6 +539,9 @@ var AllSuperUserClaims = []string{
 	DELETE_REVERSE_PROXY_HOST_TCP_ROUTE_CLAIM,
 	UPDATE_REVERSE_PROXY_HOST_TCP_ROUTE_CLAIM,
 	EXECUTE_SSH_CLAIM,
+	LIST_SETTINGS_CLAIM,
+	UPDATE_SETTINGS_CLAIM,
+	SYNC_SETTINGS_CLAIM,
 	LIST_CACHE_CLAIM,
 	DELETE_CACHE_ITEM_CLAIM,
 	DELETE_ALL_CACHE_CLAIM,

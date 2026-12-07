@@ -2,16 +2,45 @@ package controllers
 
 import (
 	"encoding/json"
+	goerrors "errors"
 	"net/http"
 	"runtime/debug"
+	"strconv"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
+	"github.com/Parallels/prl-devops-service/config"
 	"github.com/Parallels/prl-devops-service/constants"
+	"github.com/Parallels/prl-devops-service/drain"
 	"github.com/Parallels/prl-devops-service/errors"
+	"github.com/Parallels/prl-devops-service/jobs"
 	"github.com/Parallels/prl-devops-service/models"
 	"github.com/Parallels/prl-devops-service/serviceprovider"
 	"github.com/Parallels/prl-devops-service/serviceprovider/system"
 )
+
+// ReturnDrainingError answers a job-creation failure caused by drain mode
+// (task 07): new jobs on a draining node are refused with 503 plus a
+// Retry-After telling clients when the drain window ends. It reports whether
+// it answered, so call sites fall through to their normal error path for
+// every other failure.
+func ReturnDrainingError(ctx basecontext.ApiContext, w http.ResponseWriter, err error) bool {
+	if err == nil || !goerrors.Is(err, jobs.ErrDraining) {
+		return false
+	}
+
+	retryAfter := int(drain.EffectiveTimeout(config.Get().DrainTimeout()).Seconds())
+	if retryAfter < 1 {
+		retryAfter = 1
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+
+	ReturnApiError(ctx, w, models.ApiErrorResponse{
+		Message: "node is draining: new jobs are refused until the drain is lifted",
+		Code:    http.StatusServiceUnavailable,
+	})
+
+	return true
+}
 
 // getEffectiveCallerID returns the user ID to associate with a job.
 // For requests authenticated via API key (IsMicroService == true), such as

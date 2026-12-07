@@ -167,6 +167,21 @@ func (s *PasswordService) saltPassword(password string, salt string) ([]byte, er
 	return saltedPwd, nil
 }
 
+// ReloadFromEnvironment re-reads the SECURITY_PASSWORD_* settings (task 05
+// subscriber): policy knobs are stateless, resetting to defaults before
+// re-applying means removing a key restores the default policy.
+func (s *PasswordService) ReloadFromEnvironment() error {
+	previous := s.options
+
+	s.options = NewPasswordComplexityOptions(s.ctx)
+	if err := s.processEnvironmentVariables(); err != nil {
+		s.options = previous
+		return err
+	}
+
+	return nil
+}
+
 func (s *PasswordService) processEnvironmentVariables() error {
 	cfg := config.Get()
 	if cfg.GetKey(constants.SECURITY_PASSWORD_MIN_PASSWORD_LENGTH_ENV_VAR) != "" {

@@ -312,6 +312,9 @@ func DebugJobHandler() restapi.ControllerHandler {
 
 		job, err := jobManager.CreateNewJob(userContext.ID, request.JobType, request.JobOperation, action)
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}

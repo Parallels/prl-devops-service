@@ -1925,6 +1925,9 @@ func PushCatalogManifestHandler() restapi.ControllerHandler {
 
 		job, err := jobManager.CreateNewJob(userContext.ID, "catalog", "push", "Initializing catalog push")
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}
@@ -2037,6 +2040,9 @@ func AsyncPushCatalogManifestHandler() restapi.ControllerHandler {
 
 		job, err := jobManager.CreateNewJob(userContext.ID, "catalog", "push", "Initializing catalog push")
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}
@@ -2150,6 +2156,9 @@ func PullCatalogManifestHandler() restapi.ControllerHandler {
 
 		job, err := jobManager.CreateNewJob(userContext.ID, "catalog", "pull", "Initializing repository pull")
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}
@@ -2260,6 +2269,9 @@ func AsyncPullCatalogManifestHandler() restapi.ControllerHandler {
 
 		job, err := jobManager.CreateNewJob(userContext.ID, "catalog", "pull", "Initializing repository pull")
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}

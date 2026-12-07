@@ -9,13 +9,17 @@ import (
 	"github.com/Parallels/prl-devops-service/basecontext"
 	"github.com/Parallels/prl-devops-service/config"
 	"github.com/Parallels/prl-devops-service/constants"
-	"github.com/Parallels/prl-devops-service/data"
+	datainterfaces "github.com/Parallels/prl-devops-service/data/interfaces"
 	"github.com/Parallels/prl-devops-service/data/models"
+	"github.com/Parallels/prl-devops-service/drain"
+	"github.com/Parallels/prl-devops-service/jobs"
 	"github.com/Parallels/prl-devops-service/mappers"
 	apimodels "github.com/Parallels/prl-devops-service/models"
 	"github.com/Parallels/prl-devops-service/orchestrator/handlers"
+	"github.com/Parallels/prl-devops-service/placement"
 	"github.com/Parallels/prl-devops-service/restapi"
 	"github.com/Parallels/prl-devops-service/serviceprovider"
+	"github.com/Parallels/prl-devops-service/settings"
 	"github.com/Parallels/prl-devops-service/telemetry"
 )
 
@@ -31,8 +35,12 @@ type OrchestratorService struct {
 	fullRefreshInterval time.Duration
 	syncContext         context.Context
 	cancel              context.CancelFunc
-	db                  *data.JsonDatabase
+	db                  datainterfaces.DatabaseService
 	hwQueue             *hardwareUpdateQueue
+	// stateMu/running make Start/Stop idempotent (task 06: the soft
+	// restart starts and stops module services on membership changes).
+	stateMu sync.Mutex
+	running bool
 }
 
 func NewOrchestratorService(ctx basecontext.ApiContext) *OrchestratorService {
@@ -61,6 +69,14 @@ func NewOrchestratorService(ctx basecontext.ApiContext) *OrchestratorService {
 }
 
 func (s *OrchestratorService) Start(waitForInit bool) {
+	s.stateMu.Lock()
+	if s.running {
+		s.stateMu.Unlock()
+		return
+	}
+	s.running = true
+	s.stateMu.Unlock()
+
 	ts := telemetry.Get()
 	ts.TrackEvent(telemetry.NewTelemetryItem(s.ctx, telemetry.EventStartOrchestrator, nil, nil))
 	s.syncContext, s.cancel = context.WithCancel(context.Background())
@@ -75,7 +91,12 @@ func (s *OrchestratorService) Start(waitForInit bool) {
 	// Initialize WebSocket Manager and Handlers
 	manager := NewHostWebSocketManager(s.ctx)
 	pdfmHandler := handlers.NewPDfMEventHandler(manager)
-	handlers.NewHostHealthHandler(manager)
+	healthHandler := handlers.NewHostHealthHandler(manager)
+	// Healthy transition (first pong after boot/recovery) → diff-sync the
+	// settings bundle if the host is not current (no-op when in sync).
+	healthHandler.SetOnHealthyTransition(func(hostID string) {
+		settings.OnHostOnline(s.ctx, hostID)
+	})
 	statsHandler := handlers.NewHostStatsHandler(manager)
 	statsHandler.SetResourceUpdater(s)
 	handlers.NewHostLogsHandler(manager)
@@ -91,10 +112,48 @@ func (s *OrchestratorService) Start(waitForInit bool) {
 	pdfmHandler.SetHardwareEnqueuer(s.hwQueue)
 	s.hwQueue.Start(s.ctx)
 
+	// Capacity reservations. The ledger lives in the SQL database so that every
+	// replica of this service decides from the same numbers; with no SQL handle
+	// (legacy JSON database) placement reports itself disabled and every hook
+	// below is a no-op, which is also the documented rollback.
+	placementSvc, _ := placement.InitService(s.ctx)
+	// What to do once a reservation is settled: ask that one host for its real
+	// numbers again, through the deduplicating queue rather than a full-cluster
+	// reload. Injected as a function so placement never has to know a host
+	// service exists.
+	placementSvc.SetRefreshHostHook(func(ctx basecontext.ApiContext, hostID string) error {
+		s.queueHostRefresh(hostID)
+		return nil
+	})
+	placementSvc.StartReconciler(s.ctx)
+
+	// Host jobs are dispatched by whichever replica wins a create but reported
+	// back by whichever replica happens to hold that host's socket, so the link
+	// between the two has to outlive a process.
+	s.wireJobLinks(s.ctx)
+
+	// A reservation is owed until the work is genuinely finished, and only the
+	// job manager knows when that is. A function value again, for the same
+	// reason: jobs must not import this package to tell it.
+	jobs.SetJobTerminalHook(func(jobID string, succeeded bool) {
+		outcome := placement.OutcomeFailed
+		if succeeded {
+			outcome = placement.OutcomeSucceeded
+		}
+		if err := placementSvc.ReleaseJob(s.ctx, jobID, outcome); err != nil {
+			s.ctx.LogWarnf("[Placement] Capacity not released for job %s (lease will reclaim): %v", jobID, err)
+		}
+	})
+
 	// Initial refresh of connections
 	if hosts, err := s.db.GetOrchestratorHosts(s.ctx, ""); err == nil {
 		manager.RefreshConnections(hosts)
 	}
+
+	// Settings convergence at boot: push current bundles to any host whose
+	// stored fingerprint is stale (idempotent; in-sync hosts are skipped
+	// without an HTTP round-trip). Background so boot never waits on hosts.
+	go settings.SyncAllNow(s.ctx, "")
 
 	// Start periodic connection monitor (checks every 30 seconds)
 	manager.StartConnectionMonitor(30 * time.Second)
@@ -194,6 +253,14 @@ func (s *OrchestratorService) runFullRefreshLoop() {
 }
 
 func (s *OrchestratorService) Stop() {
+	s.stateMu.Lock()
+	if !s.running {
+		s.stateMu.Unlock()
+		return
+	}
+	s.running = false
+	s.stateMu.Unlock()
+
 	s.ctx.LogInfof("[Orchestrator] Stopping Orchestrator Background Service")
 	sp := serviceprovider.Get()
 	if sp != nil {
@@ -214,6 +281,8 @@ func (s *OrchestratorService) Stop() {
 	if s.hwQueue != nil {
 		s.hwQueue.Stop()
 	}
+
+	placement.Get().StopReconciler()
 
 	manager := GetHostWebSocketManager()
 	if manager != nil {
@@ -291,6 +360,25 @@ func (s *OrchestratorService) processHost(host models.OrchestratorHost, forceRef
 	host.HealthCheck = &apimodels.ApiHealthCheck{}
 	healthCheck, err := s.GetHostSystemHealthCheck(&host)
 	if err != nil {
+		// Task 07: a drained host still answers the probe with 200 DRAINING
+		// even once its heavier endpoints are shutting down. That is a
+		// planned exit, not an incident — park it as draining, keep the last
+		// known VM state, and let host selection simply skip it.
+		if probe, probeErr := s.GetHostHealthProbeCheck(&host); probeErr == nil && probe.Status == drain.ProbeDraining {
+			s.ctx.LogInfof("[Orchestrator] Host %s is draining; keeping last known state", host.Host)
+			host.HealthCheck = nil
+			host.SetDraining()
+			_ = s.persistHost(&host)
+			if emitter := serviceprovider.GetEventEmitter(); emitter != nil && emitter.IsRunning() {
+				msg := apimodels.NewEventMessage(constants.EventTypeOrchestrator, "HOST_HEALTH_UPDATE", apimodels.HostHealthUpdate{
+					HostID: host.ID,
+					State:  host.State,
+				})
+				go func() { _ = emitter.Broadcast(msg) }()
+			}
+			return
+		}
+
 		s.ctx.LogErrorf("[Orchestrator] Error getting health check for host %s: %v", host.Host, err.Error())
 		host.SetUnhealthy(err.Error())
 		_ = s.persistHost(&host)
@@ -304,7 +392,14 @@ func (s *OrchestratorService) processHost(host models.OrchestratorHost, forceRef
 		return
 	}
 
-	host.SetHealthy()
+	// A drained host still answers its endpoints until SIGTERM, so the
+	// system check passing must not resurrect it into the admission pool:
+	// the probe decides whether the host is healthy or parked (task 07).
+	if probe, probeErr := s.GetHostHealthProbeCheck(&host); probeErr == nil && probe.Status == drain.ProbeDraining {
+		host.SetDraining()
+	} else {
+		host.SetHealthy()
+	}
 	host.HealthCheck = healthCheck
 
 	if websocketPingFailed {
@@ -521,6 +616,7 @@ func (s *OrchestratorService) updateHostWithHardwareInfo(host *models.Orchestrat
 	host.IsReverseProxyEnabled = hardwareInfo.IsReverseProxyEnabled
 	host.IsLogStreamingEnabled = hardwareInfo.IsLogStreamingEnabled
 	host.EnabledModules = hardwareInfo.EnabledModules
+	host.SqlDatabaseType = hardwareInfo.SqlDatabaseType
 	host.CacheConfig = hardwareInfo.CacheConfig
 	if hardwareInfo.ReverseProxy != nil {
 		host.ReverseProxy = &models.ReverseProxy{

@@ -1031,7 +1031,7 @@ func UpdateOrchestratorHostHandler() restapi.ControllerHandler {
 			host.PathPrefix = request.Prefix
 		}
 
-		record, err := svc.UpdateHost(ctx, host)
+		record, err := svc.UpdateHost(ctx, host, request.Tags, request.Tags != nil)
 		if err != nil {
 			ReturnApiError(ctx, w, models.NewFromError(err))
 			return
@@ -3020,6 +3020,9 @@ func CreateOrchestratorHostVirtualMachineHandler() restapi.ControllerHandler {
 
 		job, jobErr := jobManager.CreateNewJob(callerID, "orchestrator", "create", fmt.Sprintf("Initializing virtual machine creation on host %s", id))
 		if jobErr != nil {
+			if ReturnDrainingError(ctx, w, jobErr) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(jobErr, http.StatusInternalServerError))
 			return
 		}
@@ -3104,6 +3107,9 @@ func CreateOrchestratorVirtualMachineHandler() restapi.ControllerHandler {
 
 		job, jobErr := jobManager.CreateNewJob(callerID, "orchestrator", "create", "Initializing orchestrator virtual machine creation")
 		if jobErr != nil {
+			if ReturnDrainingError(ctx, w, jobErr) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(jobErr, http.StatusInternalServerError))
 			return
 		}
@@ -4050,6 +4056,9 @@ func DeployOrchestratorHostHandler() restapi.ControllerHandler {
 
 		job, jobErr := jobManager.CreateNewJob(callerID, "orchestrator", "deploy", "Deploying agent "+req.HostName)
 		if jobErr != nil {
+			if ReturnDrainingError(ctx, w, jobErr) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromError(jobErr))
 			return
 		}
@@ -4139,6 +4148,9 @@ func AsyncDeployOrchestratorHostHandler() restapi.ControllerHandler {
 
 		localJob, err := jobManager.CreateNewJob(callerID, "orchestrator", "deploy", "Deploying agent "+req.HostName)
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromError(err))
 			return
 		}
@@ -4248,6 +4260,9 @@ func AsyncCreateOrchestratorVirtualMachineHandler() restapi.ControllerHandler {
 
 				job, err := jobManager.CreateNewJob(callerID, "orchestrator", "create", "Initializing orchestrator virtual machine creation")
 				if err != nil {
+					if ReturnDrainingError(ctx, w, err) {
+						return
+					}
 					ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 					return
 				}
@@ -4313,6 +4328,9 @@ func AsyncCreateOrchestratorVirtualMachineHandler() restapi.ControllerHandler {
 
 		job, err := jobManager.CreateNewJob(callerID, "orchestrator", "create", "Initializing orchestrator virtual machine creation")
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}
@@ -4417,6 +4435,9 @@ func AsyncCreateOrchestratorHostVirtualMachineHandler() restapi.ControllerHandle
 
 		job, err := jobManager.CreateNewJob(callerID, "orchestrator", "create", fmt.Sprintf("Initializing virtual machine creation on host %s", id))
 		if err != nil {
+			if ReturnDrainingError(ctx, w, err) {
+				return
+			}
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
 			return
 		}

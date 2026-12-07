@@ -1,14 +1,11 @@
 package serviceprovider
 
 import (
-	"context"
 	"fmt"
-	"path/filepath"
-	"time"
+	"os"
 
 	"github.com/Parallels/prl-devops-service/basecontext"
 	"github.com/Parallels/prl-devops-service/config"
-	"github.com/Parallels/prl-devops-service/helpers"
 )
 
 func TestCacheFolderAccess(ctx basecontext.ApiContext) error {
@@ -21,21 +18,31 @@ func TestCacheFolderAccess(ctx basecontext.ApiContext) error {
 	if err != nil {
 		return err
 	}
-	touchCommand := helpers.Command{
-		Command: "touch",
-		Args:    []string{filepath.Join(cacheFolder, "test_cache_access.txt")},
+
+	return probeFolderWritable(cacheFolder)
+}
+
+// probeFolderWritable proves a file can be created in, and removed from, folder.
+//
+// Every call uses a file name of its own. The probe runs before each catalog create, so
+// concurrent creates are the normal case, and a single shared name made them race: both
+// touched it, the first removed it, and the second failed with "No such file or directory"
+// on an access test that had actually passed.
+func probeFolderWritable(folder string) error {
+	probe, err := os.CreateTemp(folder, "test_cache_access-*.txt")
+	if err != nil {
+		return fmt.Errorf("Error creating test file in cache folder: %v", err)
 	}
-	_, stderr, exitCode, err := helpers.ExecuteWithOutput(context.Background(), touchCommand, time.Second*1)
-	if err != nil || exitCode != 0 {
-		return fmt.Errorf("Error creating test file in cache folder: %v, stderr: %s", err, stderr)
+
+	name := probe.Name()
+	if err := probe.Close(); err != nil {
+		_ = os.Remove(name)
+		return fmt.Errorf("Error creating test file in cache folder: %v", err)
 	}
-	removeCommand := helpers.Command{
-		Command: "rm",
-		Args:    []string{filepath.Join(cacheFolder, "test_cache_access.txt")},
+
+	if err := os.Remove(name); err != nil {
+		return fmt.Errorf("Error removing test file in cache folder: %v", err)
 	}
-	_, stderr, exitCode, err = helpers.ExecuteWithOutput(context.Background(), removeCommand, time.Second*1)
-	if err != nil || exitCode != 0 {
-		return fmt.Errorf("Error removing test file in cache folder: %v, stderr: %s ", err, stderr)
-	}
+
 	return nil
 }

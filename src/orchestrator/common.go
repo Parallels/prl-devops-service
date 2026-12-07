@@ -11,7 +11,11 @@ import (
 )
 
 const (
-	HealthyState      = "healthy"
+	HealthyState = "healthy"
+	// DrainingState marks a host that asked to be taken out of admission
+	// (task 07): reachable, jobs finishing, but no new work and — crucially
+	// — not the transient "unhealthy" an upgrade used to cause.
+	DrainingState     = "draining"
 	MaxNumberAppleVms = api_models.MaxRunningMacVMs
 )
 

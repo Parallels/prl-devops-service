@@ -230,6 +230,26 @@ func (s *JwtService) Parse(token string) (*JwtSystemToken, error) {
 	return systemToken, nil
 }
 
+// ReloadFromEnvironment re-reads the JWT_* settings (task 05 subscriber).
+// The signing material deliberately survives the reset when it is not
+// configured: an auto-generated HMAC secret must not rotate on reload,
+// which would invalidate every token already issued.
+func (s *JwtService) ReloadFromEnvironment() error {
+	previous := s.Options
+
+	rebuilt := NewDefaultOptions(s.ctx)
+	rebuilt.Secret = previous.Secret
+	rebuilt.PrivateKey = previous.PrivateKey
+	s.Options = rebuilt
+
+	if err := s.processEnvironmentVariables(); err != nil {
+		s.Options = previous
+		return err
+	}
+
+	return nil
+}
+
 func (s *JwtService) processEnvironmentVariables() error {
 	cfg := config.Get()
 	if cfg.GetKey(constants.JWT_SIGN_ALGORITHM_ENV_VAR) != "" {

@@ -1,8 +1,12 @@
-{{- if .Values.storage.databasePath }}
+{{- if or (include "helm.usePvc" .) (include "helm.keepExistingPvc" .) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ include "helm.fullname" . }}
+  {{- if include "helm.postgresEnabled" . }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
   namespace:  {{ include "helm.namespace" . }}
   labels:
     {{- include "helm.labels" . | nindent 4 }}

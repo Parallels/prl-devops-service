@@ -8,14 +8,22 @@
       link: /docs/devops/getting-started/installation/
     - name: Configuration
       link: /docs/devops/getting-started/configuration/
+    - name: Upgrading to SQL
+      link: /docs/devops/getting-started/database-upgrade/
+    - name: PostgreSQL Setup
+      link: /docs/devops/getting-started/postgresql/
     - name: Docker Container
       link: /docs/devops/getting-started/docker/
     - name: Kubernetes
       link: /docs/devops/getting-started/kubernetes/
+    - name: Local Testing Stack
+      link: /docs/devops/getting-started/local-testing-stack/
 - label: Security
   items:
     - name: Hardening Security
       link: /docs/devops/security/hardening-security/
+    - name: TLS Certificates
+      link: /docs/devops/security/tls-certificates/
 - label: RestAPI
   items:
     - name: Overview
@@ -24,6 +32,8 @@
       link: /docs/devops/restapi/authentication/
     - name: Api Reference
       link: /docs/devops/restapi/reference/
+    - name: Settings Reference
+      link: /docs/devops/restapi/reference/settings/
 - label: Catalog
   items:
     - name: Overview
@@ -32,10 +42,16 @@
       link: /docs/devops/catalog/concepts/
     - name: PDFile
       link: /docs/devops/catalog/pdfile/
+    - name: Local Catalog
+      link: /docs/devops/catalog/local-catalog/
 - label: Orchestrator
   items:
     - name: Overview
       link: /docs/devops/orchestrator/overview/
+- label: Settings
+  items:
+    - name: Overview
+      link: /docs/devops/settings/overview/
 - label: Reverse Proxy
   hidden: true
   items:
@@ -71,4 +87,20 @@
       link: /docs/devops/snapshots/delete/
     - name: Revert Snapshot
       link: /docs/devops/snapshots/revert/
+- label: VM Devices
+  items:
+    - name: Managing VM Devices
+      link: /docs/devops/vm-devices/
+    - name: List Devices
+      link: /docs/devops/vm-devices/list/
+    - name: Add Device
+      link: /docs/devops/vm-devices/add/
+    - name: Modify Device
+      link: /docs/devops/vm-devices/modify/
+    - name: Remove Device
+      link: /docs/devops/vm-devices/remove/
+    - name: Connect and Disconnect
+      link: /docs/devops/vm-devices/connect/
+    - name: Behaviour and Limits
+      link: /docs/devops/vm-devices/behavior-and-limits/
 

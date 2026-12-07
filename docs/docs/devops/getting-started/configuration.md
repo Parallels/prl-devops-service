@@ -45,6 +45,9 @@ The root object of the configuration file is the environment object, which conta
 | CATALOG_COMPRESS_VM                             | Specifies whether the virtual machines in the catalog should be compressed                                                                    | false                                                                                             |
 | CATALOG_COMPRESS_VM_RATIO                       | The ratio that will be used to determine whether the virtual machine should be compressed best_speed/balanced/best_compression/no_compression | best_compression                                                                                  |
 | CATALOG_ENABLE_PROVIDER_CREDENTIALS_OBFUSCATION | Specifies whether the provider credentials in the catalog should be obfuscated                                                                | true                                                                                              |
+| CATALOG_LOCAL_HTTP_ENABLED                      | Serves catalog packs and metadata over HTTP from CATALOG_LOCAL_PATH, so hosts pull from this node like any other catalog. No routes when off | false                                                                                             |
+| CATALOG_LOCAL_PATH                              | The one directory machine packs live in, and the only one those endpoints serve. Relative, empty or / leaves them unregistered                | (empty - endpoints off)                                                                           |
+| CATALOG_LOCAL_MAX_UPLOAD_MB                     | Largest pack, in megabytes, one upload to the catalog may carry. 0 refuses uploads but keeps downloads. Junk falls back to default            | 51200                                                                                             |
 | VIRTUAL_MACHINES_FOLDER                         | The folder where the virtual machines will be stored                                                                                          | users/`<username>`/Parallels                                                                      |
 | SYSTEM_RESERVED_CPU                             | The number of cpu cores that will be reserved for the system and not used for Orchestrator                                                    | 1                                                                                                 |
 | SYSTEM_RESERVED_MEMORY                          | The amount of memory that will be reserved for the system and not used for Orchestrator in Mb's                                               | 2048                                                                                              |
@@ -61,6 +64,36 @@ The root object of the configuration file is the environment object, which conta
 | ENABLE_CANARY                                   | Specifies whether the canary feature should be enabled                                                                                        | false                                                                                             |
 | ENABLE_BETA                                     | Specifies whether the beta feature should be enabled                                                                                          | false                                                                                             |
 
+### Database
+
+The service stores its state either in a local SQLite database file (the
+default, zero configuration) or in a PostgreSQL server (enablement in
+progress — SQLite is the supported backend today). These settings select
+and configure the backend. The legacy JSON data store
+(`data.json`) is deprecated; see the _Upgrading to the SQL database_
+page for what happens on the first start after an upgrade, and the
+project changelog for the planned removal version.
+
+| Flag            | Description                                                                                                                       | Default Value                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| DB_TYPE         | The database backend to use. One of `sqlite` or `postgres`                                                                        | sqlite                            |
+| DB_PATH         | Full file path of the SQLite database file. Only used when DB_TYPE is `sqlite`; ignored when DB_TYPE is `postgres`                | `<DATABASE_FOLDER>/prl-devops.db` |
+| DB_DSN          | The PostgreSQL connection string (URL or keyword/value form). Required when DB_TYPE is `postgres`. Passwords are redacted in logs |                                   |
+| DB_AUTO_MIGRATE | Specifies whether the service creates or updates the database schema automatically on startup                                     | true                              |
+
+These settings can also be set in the configuration file under the
+`environment` object, using the same keys in lower case:
+
+```yaml
+environment:
+  db_type: postgres
+  db_dsn: postgres://<db-user>:<db-password>@db.example.com:5432/devops?sslmode=require
+  db_auto_migrate: true
+```
+
+Environment variables always take precedence over configuration file
+values, as described above.
+
 ### Rest API
 
 | Flag                                | Description                                                                                                                                      | Default Value                                   |
@@ -70,11 +103,20 @@ The root object of the configuration file is the environment object, which conta
 | LOG_LEVEL                           | The log level of the service                                                                                                                     | info                                            |
 | GHOST_JOB_TIMEOUT_MINUTES            | Minutes without job updates before a pending or running job is marked as failed. Must be a positive integer; invalid values fall back to 5.        | 5                                               |
 | HMAC_SECRET                         | The secret that will be used to sign the jwt tokens                                                                                              |                                                 |
-| ENCRYPTION_PRIVATE_KEY              | The private key that will be used to encrypt the database at rest. You can generate one with the `gen-rsa` command                               |                                                 |
+| ENCRYPTION_PRIVATE_KEY              | The private key used to encrypt credentials stored in the database (catalog manager credentials, orchestrator host authentication, reverse proxy TLS private keys, catalog provider credentials). Set it to have them stored encrypted; without it they are stored in clear text, as in earlier versions. Keep it stable: a different key cannot read what the old one wrote. Generate one with the `gen-rsa` command |                                                 |
+| ENCRYPTION_AUTO_KEY                 | Lets a **host-only** node (host module, no orchestrator, SQLite) generate its own credential encryption key when `ENCRYPTION_PRIVATE_KEY` is not set. The key is created once in the data folder as `credentials.key` (owner-only) and must be backed up with the database. Orchestrators, catalog nodes and PostgreSQL nodes never do this: without `ENCRYPTION_PRIVATE_KEY` they store credentials in clear text. Set `false` to never generate a key | true |
 | TLS_ENABLED                         | Specifies whether the service should use tls                                                                                                     | false                                           |
 | TLS_PORT                            | The port that the service will listen on for tls                                                                                                 | 8443                                            |
 | TLS_CERTIFICATE                     | A base64 encoded certificate string                                                                                                              |                                                 |
 | TLS_PRIVATE_KEY                     | A base64 encoded private key string                                                                                                              |                                                 |
+| TLS_CERTIFICATE_SOURCE              | Where the served certificate comes from: `env` (the historical base64 pair above — the default, unchanged behaviour), `file` (PEM paths below), `keychain` (macOS Keychain identity, beta, macOS only). Invalid values fail startup validation. | env |
+| TLS_CERTIFICATE_FILE                | Path to the full-chain PEM certificate when the source is `file`. certbot `fullchain.pem` and Kubernetes `..data` symlink layouts work as-is. See [TLS Certificates](/devops/security/tls-certificates/). |          |
+| TLS_PRIVATE_KEY_FILE                | Path to the private key PEM matching `TLS_CERTIFICATE_FILE`. Must not be group- or world-readable.                                                |                                                 |
+| TLS_CERT_RELOAD_INTERVAL            | Seconds between re-checks of the certificate source; a changed, valid pair is swapped live without a restart. `0` disables polling (a `SIGHUP` or `POST /v1/config/tools/reload` still reloads). | 60 |
+| TLS_KEYCHAIN                        | Keychain file to look the identity up in (absolute or `~` path) when the source is `keychain`. Empty uses the system default search list. macOS only. |                                              |
+| TLS_KEYCHAIN_IDENTITY_LABEL         | Label (certificate Common Name) of the identity to serve. At least one of the three selectors must be set.                                        |                                                 |
+| TLS_KEYCHAIN_IDENTITY_SHA1          | SHA-1 fingerprint of the identity certificate (exact selector).                                                                                   |                                                 |
+| TLS_KEYCHAIN_ISSUER_CN              | Common Name of the issuing certificate; the match must be unique among valid identities.                                                          |                                                 |
 | TLS_DISABLE_VALIDATION              | Disables server certificate verification for outbound HTTP requests and orchestrator host WebSocket probes/connections.                          | false                                           |
 | DISABLE_HTTP_WHEN_TLS               | Specifies whether HTTP should be disabled when TLS is properly configured (HTTPS-only mode). Validates TLS configuration before disabling HTTP   | false                                           |
 | ROOT_PASSWORD                       | The root password to run the service with                                                                                                        |                                                 |
@@ -90,6 +132,71 @@ The root object of the configuration file is the environment object, which conta
 | ENABLE_VAGRANT_PLUGIN               | Specifies whether the service should enable the vagrant plugin                                                                                   | false                                           |
 | VM_FORCE_CACHE_REFRESH              | Specifies whether the service should force cache refresh for virtual machines                                                                    | true                                            |
 | VM_CACHE_REFRESH_INTERVAL_SECONDS   | The interval in seconds that the service will refresh the cache for virtual machines in seconds. Make sure VM_FORCE_CACHE_REFRESH is set to true | 300                                             |
+
+### Live reload and drain
+
+The configuration file (`prldevops_config.yaml` next to the binary, or `--config`) is applied
+without restarting the service: it is polled on an interval, reloaded on `SIGHUP`, and can be
+reloaded on demand by a super-user through `POST /v1/config/tools/reload` (`scope: tls|config|all`,
+optional `dry_run`). Every setting belongs to a reload **tier**:
+
+| Tier | Meaning |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 (hot) | Applied immediately; readers pick the new value on next access, or a subscriber updates the live component. |
+| 2 (soft restart) | Applied by a **soft restart**: the router and the module services are rebuilt and published atomically; the listening sockets are never closed, so connections are not dropped. The reload response lists the restarted modules in `soft_restarted`. |
+| 3 (process restart) | Honestly reported as `needs_process_restart` with a reason; restart the service (or use the drain flow below) to apply. |
+
+A reload is all-or-nothing: invalid YAML, an unparsable value or a failed subscriber aborts the
+whole reload and the previous configuration keeps serving. Responses and logs list keys and tiers
+only — secret values are never echoed.
+
+| Flag | Description | Default Value |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| CONFIG_RELOAD_INTERVAL_SECONDS | Seconds between configuration-file polls. `0` disables the timer (`SIGHUP` and the reload endpoint still work). The poll is rename-safe, so deploy-by-move is picked up. | 5 |
+| DRAIN_TIMEOUT | Seconds a restart waits for running jobs to finish when the node was drained through the drain endpoint (the upgrade flow). `0` disables the wait. | 300 |
+
+A planned restart should go through **drain mode** so the orchestrator and load balancers see an
+orderly exit instead of an outage: `POST /v1/config/tools/drain` (optional
+`{"timeout_seconds":300}`) parks the node — the health probe answers `DRAINING` (still HTTP 200),
+new jobs are refused with 503 and `Retry-After`, running jobs finish — and `POST
+/v1/config/tools/undrain` returns it to service at any time. `SIGTERM` drains the node itself and,
+after an endpoint-driven drain, waits `DRAIN_TIMEOUT` before closing. See
+[TLS Certificates — Upgrade procedure](/devops/security/tls-certificates/#upgrade-procedure) for
+the full binary-replacement sequence.
+
+Per-key reload tiers, as registered by the service (`src/config/reload_registry.go`):
+
+**Tier 1 — hot**
+
+| Group | Keys |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Logging / misc | `LOG_LEVEL`, `ENABLE_CANARY`, `ENABLE_BETA`, `BASE_URL`, `SOURCE`, `DISABLE_URL_VALIDATION`, `URL_WHITELIST`, `ENABLE_INSECURE_KEY_SSH` |
+| TLS observation | `TLS_DISABLE_VALIDATION`, `TLS_CERT_RELOAD_INTERVAL`, `TLS_CERTIFICATE_FILE`, `TLS_PRIVATE_KEY_FILE`, `TLS_KEYCHAIN`, `TLS_KEYCHAIN_IDENTITY_LABEL`, `TLS_KEYCHAIN_IDENTITY_SHA1`, `TLS_KEYCHAIN_ISSUER_CN` |
+| Reload / drain | `CONFIG_RELOAD_INTERVAL_SECONDS`, `DRAIN_TIMEOUT` |
+| Catalog cache | `DISABLE_CATALOG_CACHING`, `CATALOG_CACHE_FOLDER`, `CATALOG_CACHE_KEEP_FREE_DISK_SPACE`, `CATALOG_CACHE_MAX_SIZE`, `CATALOG_CACHE_ALLOW_CACHE_ABOVE_FREE_DISK_SPACE`, `CATALOG_ENABLE_PROVIDER_CREDENTIALS_OBFUSCATION`, `DISABLE_CATALOG_PROVIDER_STREAMING`, `CATALOG_COMPRESS_VM`, `CATALOG_COMPRESS_VM_RATIO` |
+| Host limits | `SYSTEM_RESERVED_CPU`, `SYSTEM_RESERVED_MEMORY`, `SYSTEM_RESERVED_DISK`, `MAX_VMS_PER_HOST`, `MAX_VMS_PER_HOST_MODE` |
+| Plugins | `ENABLE_PACKER_PLUGIN`, `ENABLE_VAGRANT_PLUGIN` |
+| Security policy | `JWT_SIGN_ALGORITHM`, `JWT_HMACS_SECRET`, `JWT_PRIVATE_KEY`, `JWT_DURATION`, `SECURITY_PASSWORD_*` (min/max length, require lowercase/uppercase/number/special), `BRUTE_FORCE_MAX_LOGIN_ATTEMPTS`, `BRUTE_FORCE_LOCKOUT_DURATION`, `BRUTE_FORCE_INCREMENTAL_WAIT` |
+
+**Tier 2 — soft restart** (applied atomically without dropping connections)
+
+| Group | Keys |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Listener | `API_PORT`, `API_PREFIX`, `TLS_ENABLED`, `TLS_PORT`, `TLS_CERTIFICATE`, `TLS_PRIVATE_KEY`, `TLS_CERTIFICATE_SOURCE`, `DISABLE_HTTP_WHEN_TLS`, `ENABLE_CORS`, `CORS_ALLOWED_HEADERS`, `CORS_ALLOWED_METHODS`, `CORS_ALLOWED_ORIGINS` |
+| Modules | `MODE`, `ENABLED_MODULES`, `USE_ORCHESTRATOR_RESOURCES`, `ORCHESTRATOR_PULL_FREQUENCY_SECONDS`, `DISABLE_REVERSE_PROXY`, `REVERSE_PROXY_PORT`, `REVERSE_PROXY_HOST` |
+| Auth / maintenance | `ROOT_PASSWORD`, `DB_AUTO_MIGRATE`, `MIGRATE_DRY_RUN`, `SYSTEM_AUTO_RECOVER_DATABASE` |
+| JSON-store cadence (legacy engine) | `DATABASE_NUMBER_BACKUP_FILES`, `DATABASE_BACKUP_INTERVAL`, `DATABASE_SAVE_INTERVAL` |
+| VM cache | `DISABLE_VM_CACHE_REFRESH`, `VM_CACHE_REFRESH_INTERVAL_SECONDS`, `ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS` |
+
+**Tier 3 — process restart** (reported as `needs_process_restart`)
+
+| Group | Keys |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Database | `DATABASE_FOLDER`, `DB_TYPE`, `DB_PATH`, `DB_DSN`, `ENCRYPTION_SECURITY_KEY` |
+| Log files | `LOG_TO_FILE`, `PRL_DEVOPS_LOG_TO_FILE`, `LOG_FILE_PATH`, `PRL_DEVOPS_LOG_FILE_PATH` |
+| Identity / tokens | `CURRENT_USER`, `HMAC_SECRET`, `TOKEN_DURATION_MINUTES`, `VIRTUAL_MACHINES_FOLDER` |
+
+---
 
 ### Json Web Tokens
 

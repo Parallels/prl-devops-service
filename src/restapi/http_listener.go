@@ -2,19 +2,22 @@ package restapi
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/Parallels/prl-devops-service/basecontext"
 	"github.com/Parallels/prl-devops-service/common"
 	"github.com/Parallels/prl-devops-service/config"
 	"github.com/Parallels/prl-devops-service/constants"
+	"github.com/Parallels/prl-devops-service/drain"
+	"github.com/Parallels/prl-devops-service/security/tlsprovider"
 
 	_ "github.com/Parallels/prl-devops-service/docs"
 	log "github.com/cjlapao/common-go-logger"
@@ -152,6 +155,110 @@ type HttpListener struct {
 	shutdownRequest     chan bool
 	shutdownRequested   uint32
 	needsRestart        bool
+	// certProvider/certHolder back certificate hot reload (task 02/03).
+	certProvider tlsprovider.CertificateProvider
+	certHolder   *tlsprovider.Holder
+	certReloader *tlsprovider.Reloader
+	sighupStop   func()
+	// Soft restart (task 06): the servers serve through l.served over
+	// listener-owned sockets; hooks are wired by startup.
+	served          *swappableHandler
+	serveHandles    []*serveHandle
+	serveDone       chan bool
+	softMu          sync.Mutex
+	routerRebuilder func(basecontext.ApiContext) (http.Handler, error)
+	moduleRefresher func(basecontext.ApiContext) []string
+}
+
+// CertHolder exposes the live certificate holder (atomic swap on reload).
+// It is nil when TLS is not configured.
+func (l *HttpListener) CertHolder() *tlsprovider.Holder {
+	return l.certHolder
+}
+
+// CertProvider exposes the configured certificate provider for the reload
+// triggers; nil when TLS is not configured.
+func (l *HttpListener) CertProvider() tlsprovider.CertificateProvider {
+	return l.certProvider
+}
+
+// CertReloader exposes the certificate reloader (timer + SIGHUP +
+// POST /config/tools/reload); nil when TLS is not configured.
+func (l *HttpListener) CertReloader() *tlsprovider.Reloader {
+	return l.certReloader
+}
+
+// ReloadCertificate re-reads the certificate source and swaps the holder
+// atomically when a new valid certificate is found. The previous
+// certificate keeps serving on any failure.
+func (l *HttpListener) ReloadCertificate(ctx basecontext.ApiContext) (bool, error) {
+	if l.certReloader == nil {
+		return false, fmt.Errorf("TLS is not enabled: no certificate source to reload")
+	}
+	return l.certReloader.Reload(ctx)
+}
+
+// startCertificateProvider builds the provider for the configured source
+// (env|file|keychain), loads the first certificate and returns the holder
+// the tls.Config reads on every handshake. An error is fatal for the HTTPS
+// server only (the caller keeps the HTTP-only fallback) and must be loud:
+// it names the source and what to fix.
+func (l *HttpListener) startCertificateProvider() (*tlsprovider.Holder, error) {
+	cfg := config.Get()
+	source := cfg.TlsCertificateSource()
+
+	provider, err := tlsprovider.New(tlsprovider.ProviderConfig{
+		Source: source,
+		EnvCertificate: func() string {
+			if value := cfg.TlsCertificate(); value != "" {
+				return value
+			}
+			return l.Options.TLSCertificate
+		},
+		EnvPrivateKey: func() string {
+			if value := cfg.TlsPrivateKey(); value != "" {
+				return value
+			}
+			return l.Options.TLSPrivateKey
+		},
+		CertificateFile:  cfg.TlsCertificateFile,
+		PrivateKeyFile:   cfg.TlsPrivateKeyFile,
+		KeychainPath:     cfg.TlsKeychain,
+		KeychainLabel:    cfg.TlsKeychainIdentityLabel,
+		KeychainSHA1:     cfg.TlsKeychainIdentitySHA1,
+		KeychainIssuerCN: cfg.TlsKeychainIssuerCN,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	cert, info, err := provider.Load(basecontext.NewBaseContext())
+	if err != nil {
+		return nil, fmt.Errorf("TLS source '%s': %w", source, err)
+	}
+
+	if err := tlsprovider.Validate(cert, nil, time.Now(), false); err != nil {
+		return nil, fmt.Errorf("TLS source '%s': %w", source, err)
+	}
+
+	l.certProvider = provider
+	l.certHolder = tlsprovider.NewHolder(cert, info)
+
+	// Timer + change-detection poll (task 03). SIGHUP is wired in
+	// http_listener_sighup.go and stops with the listener.
+	l.certReloader = tlsprovider.NewReloader(provider, l.certHolder, cfg.TlsCertReloadInterval(),
+		cfg.TlsCertificateFile, cfg.TlsPrivateKeyFile)
+	l.certReloader.Start()
+	if l.sighupStop == nil {
+		l.sighupStop = startSighupReloader(l)
+	}
+
+	if info.Source != "" {
+		l.Logger.Info("TLS certificate loaded from source '%s' (subject=%s, serial=%s, notAfter=%s)",
+			info.Source, info.Subject, info.Serial, info.NotAfter.Format(time.RFC3339))
+	}
+
+	return l.certHolder, nil
 }
 
 var (
@@ -175,12 +282,25 @@ func NewHttpListener() *HttpListener {
 	shutdown = make(chan bool, 1)
 
 	if globalHttpListener != nil {
-		globalHttpListener = nil
+		// Signal the previous listener BEFORE detaching it — dereferencing
+		// after the nil assignment panicked on every second call in-process
+		// (second boot in tests; harmless in production only because boot
+		// happens once per process).
 		if len(globalHttpListener.Servers) > 0 {
 			globalHttpListener.shutdownRequest <- true
 		}
+		globalHttpListener = nil
 	}
 
+	listener := buildListener()
+
+	globalHttpListener = listener
+	return globalHttpListener
+}
+
+// buildListener constructs a listener without touching the global; shared
+// by NewHttpListener and the soft-restart rebuild path.
+func buildListener() *HttpListener {
 	listener := HttpListener{
 		Router:   mux.NewRouter().StrictSlash(true),
 		Servers:  make([]*http.Server, 0),
@@ -189,7 +309,11 @@ func NewHttpListener() *HttpListener {
 
 	listener.Router.NotFoundHandler = NotFoundController()
 
-	listener.shutdownRequest = make(chan bool)
+	// Buffered so a replacement NewHttpListener (or the HTTP /shutdown
+	// handler) can signal a listener whose Start() loop is not reading —
+	// e.g. a listener only ever constructed in tests — instead of blocking
+	// the sender forever.
+	listener.shutdownRequest = make(chan bool, 1)
 	listener.Logger = common.Logger
 	listener.Configuration = configuration.New().RegisterDefaults()
 
@@ -202,8 +326,28 @@ func NewHttpListener() *HttpListener {
 	// Appending the correlationId renewal
 	listener.DefaultAdapters = append(listener.DefaultAdapters, RequestIdMiddlewareAdapter())
 
-	globalHttpListener = &listener
-	return globalHttpListener
+	return &listener
+}
+
+// NewSoftRestartListener builds a throwaway listener for the soft-restart
+// router rebuild: controllers register on it, the resulting handler is
+// published onto the live servers and this instance is discarded. It must
+// not touch globalHttpListener — the running servers belong there.
+func NewSoftRestartListener() *HttpListener {
+	return buildListener()
+}
+
+// UseListenerForRegistration points the controller builder's global at temp
+// for the duration of fn, then restores it. Controllers bind their listener
+// at NewController() time, so registration must run under the temp global.
+func UseListenerForRegistration(temp *HttpListener, fn func()) {
+	saved := globalHttpListener
+	globalHttpListener = temp
+	defer func() {
+		globalHttpListener = saved
+	}()
+
+	fn()
 }
 
 func GetHttpListener() *HttpListener {
@@ -224,6 +368,14 @@ func (l *HttpListener) GetApiPrefix() string {
 
 func (l *HttpListener) AddHealthCheck() *HttpListener {
 	l.AddHandler(l.Probe(), http_helper.JoinUrl("health", "probe"), "GET")
+	return l
+}
+
+// AddBootstrapRoutes registers the homepage and shutdown endpoints. Shared
+// by Start() and the soft-restart router rebuild (task 06).
+func (l *HttpListener) AddBootstrapRoutes() *HttpListener {
+	l.Router.HandleFunc(l.GetApiPrefix()+"/", defaultHomepageController)
+	l.Router.HandleFunc(l.GetApiPrefix()+"/shutdown", l.ShutdownHandler)
 	return l
 }
 
@@ -407,74 +559,53 @@ func (l *HttpListener) AddAuthorizedHandlerWithRolesAndClaims(
 func (l *HttpListener) Start(serviceName string, serviceVersion string) {
 	l.ServerName = serviceName
 	l.ServerVersion = serviceVersion
-	config := config.Get()
+
+	// Task 05: the config-file poller lives with the service lifecycle
+	// (stopped on shutdown below); explicit reloads work even when its
+	// timer is disabled via CONFIG_RELOAD_INTERVAL_SECONDS=0.
+	config.StartFileReloader()
+
+	cfg := config.Get()
 
 	l.Logger.Notice("Starting %v Go Rest API %v", serviceName, serviceVersion)
 
-	done := make(chan bool)
+	// Buffered: every serve goroutine gets exactly one token (boot handles
+	// plus any added by a soft restart); Start() consumes one at shutdown.
+	done := make(chan bool, 4)
+	l.serveDone = done
 
-	l.Router.HandleFunc(l.GetApiPrefix()+"/", defaultHomepageController)
-	l.Router.HandleFunc(l.GetApiPrefix()+"/shutdown", globalHttpListener.ShutdownHandler)
+	l.AddBootstrapRoutes()
 
 	// Register routes before either listener starts, including in HTTPS-only mode.
 	for _, controller := range l.Controllers {
 		_ = controller.Serve()
 	}
 
+	// The servers serve through the swappable handler (task 06): a soft
+	// restart publishes a new router here without touching the sockets.
+	l.ensureServed()
+	l.publishHandler(l.RouterHandler(cfg))
+
 	// =====================================================
 	// HTTPS/TLS SERVER SETUP (Start first)
 	// =====================================================
 	tlsStarted := false
 	if l.Options.EnableTLS {
-		cert, err := tls.X509KeyPair([]byte(l.Options.TLSCertificate), []byte(l.Options.TLSPrivateKey))
-		if err == nil {
-			tlsConfig := &tls.Config{
-				Certificates:       []tls.Certificate{cert},
-				MinVersion:         tls.VersionTLS12,
-				InsecureSkipVerify: true,
-			}
-
-			var sslSrv *http.Server
-
-			if config.IsCorsEnabled() {
-				l.Logger.Info("Enabling CORS for HTTPS")
-				sslSrv = &http.Server{
-					Addr:              ":" + l.Options.TLSPort,
-					TLSConfig:         tlsConfig,
-					Handler:           buildCORSHandler(config, l.Router),
-					ReadHeaderTimeout: time.Duration(30) * time.Second,
-					ReadTimeout:       time.Duration(5) * time.Hour,
-					WriteTimeout:      time.Duration(5) * time.Hour,
-					IdleTimeout:       time.Duration(60) * time.Second,
-				}
+		holder, err := l.startCertificateProvider()
+		if err == nil && holder != nil {
+			if bindErr := l.startServeHandle("https", l.Options.TLSPort, l.tlsServerConfig()); bindErr != nil {
+				l.Logger.Error("Failed to bind the HTTPS server on port %s: %v", l.Options.TLSPort, bindErr.Error())
 			} else {
-				sslSrv = &http.Server{
-					Addr:              ":" + l.Options.TLSPort,
-					TLSConfig:         tlsConfig,
-					Handler:           l.Router,
-					ReadHeaderTimeout: time.Duration(30) * time.Second,
-					ReadTimeout:       time.Duration(5) * time.Hour,
-					WriteTimeout:      time.Duration(5) * time.Hour,
-					IdleTimeout:       time.Duration(60) * time.Second,
-				}
-			}
-
-			l.Servers = append(l.Servers, sslSrv)
-
-			go func() {
 				l.Logger.Info("Api listening on https://::" + l.Options.TLSPort + l.GetApiPrefix())
 				l.Logger.Success("✓ HTTPS server started successfully")
-				if err := sslSrv.ListenAndServeTLS("", ""); err != nil {
-					if !strings.Contains(err.Error(), "http: Server closed") {
-						l.Logger.Error("There was an error shutting down the https server: %v", err.Error())
-					}
-				}
-				done <- true
-			}()
-
+			}
 			tlsStarted = true
 		} else {
-			l.Logger.Error("Failed to start HTTPS server: %v", err.Error())
+			failure := "no certificate loaded"
+			if err != nil {
+				failure = err.Error()
+			}
+			l.Logger.Error("Failed to start HTTPS server: %v", failure)
 			l.Logger.Warn("Falling back to HTTP-only mode")
 		}
 	}
@@ -487,54 +618,34 @@ func (l *HttpListener) Start(serviceName string, serviceVersion string) {
 		l.Logger.Info("HTTP server disabled (DISABLE_HTTP_WHEN_TLS=true and TLS is active)")
 		l.Logger.Warn("All HTTP requests will fail. Ensure clients use HTTPS://::" + l.Options.TLSPort)
 	} else {
-		// Start HTTP server (original behavior)
-		var srv *http.Server
+		l.Logger.Info("Api listening on http://::" + l.Options.HttpPort + l.GetApiPrefix())
 
-		if config.IsCorsEnabled() {
-			l.Logger.Info("Enabling CORS for HTTP")
-			srv = &http.Server{
-				Addr:              ":" + l.Options.HttpPort,
-				Handler:           buildCORSHandler(config, l.Router),
-				ReadHeaderTimeout: time.Duration(30) * time.Second,
-				ReadTimeout:       time.Duration(5) * time.Hour,
-				WriteTimeout:      time.Duration(5) * time.Hour,
-				IdleTimeout:       time.Duration(60) * time.Second,
-			}
-		} else {
-			srv = &http.Server{
-				Addr:              ":" + l.Options.HttpPort,
-				Handler:           l.Router,
-				ReadHeaderTimeout: time.Duration(30) * time.Second,
-				ReadTimeout:       time.Duration(5) * time.Hour,
-				WriteTimeout:      time.Duration(5) * time.Hour,
-				IdleTimeout:       time.Duration(60) * time.Second,
-			}
+		if tlsStarted && !l.Options.DisableHttpWhenTls {
+			l.Logger.Warn("⚠ HTTP server running alongside HTTPS. Consider setting DISABLE_HTTP_WHEN_TLS=true for production")
+		} else if !tlsStarted {
+			l.Logger.Info("Running in HTTP-only mode (TLS not configured)")
 		}
 
-		l.Servers = append(l.Servers, srv)
-
-		go func() {
-			l.Logger.Info("Api listening on http://::" + l.Options.HttpPort + l.GetApiPrefix())
-
-			if tlsStarted && !l.Options.DisableHttpWhenTls {
-				l.Logger.Warn("⚠ HTTP server running alongside HTTPS. Consider setting DISABLE_HTTP_WHEN_TLS=true for production")
-			} else if !tlsStarted {
-				l.Logger.Info("Running in HTTP-only mode (TLS not configured)")
-			}
-
+		if bindErr := l.startServeHandle("http", l.Options.HttpPort, nil); bindErr != nil {
+			l.Logger.Error("Failed to bind the HTTP server on port %s: %v", l.Options.HttpPort, bindErr.Error())
+		} else {
 			l.Logger.Success("✓ HTTP server started successfully")
-
-			if err := srv.ListenAndServe(); err != nil {
-				if !strings.Contains(err.Error(), "http: Server closed") {
-					l.Logger.Error("There was an error shutting down the http server: %v", err.Error())
-				}
-			}
-			done <- true
-		}()
+		}
 	}
 
 	Initialized <- true
 	l.WaitAndShutdown()
+
+	// Stop the certificate poll timer and the SIGHUP subscription so no
+	// goroutine outlives the listener (task 03: goroutine-leak free).
+	if l.certReloader != nil {
+		l.certReloader.Stop()
+	}
+	if l.sighupStop != nil {
+		l.sighupStop()
+	}
+	config.StopFileReloader()
+
 	<-done
 
 	l.Logger.Info("Server shut down successfully...")
@@ -551,6 +662,13 @@ func (l *HttpListener) WaitAndShutdown() {
 	select {
 	case sig := <-irqSign:
 		l.Logger.Info("Server shutdown requested (signal: %v)", sig.String())
+		// SIGTERM is the upgrade entry point (task 07): entering drain mode
+		// flips the probe to DRAINING so the load balancer and the
+		// orchestrator stop admitting work before the socket goes down. If
+		// drain was already begun through the endpoint, this is the planned
+		// replacement — give running jobs their grace window first.
+		alreadyDraining := drain.Begin("signal")
+		l.waitForDrainedJobs(alreadyDraining)
 	case sig := <-l.shutdownRequest:
 		l.Logger.Info("Server shutdown requested (/shutdown: %v)", fmt.Sprintf("%v", sig))
 	}
@@ -567,6 +685,40 @@ func (l *HttpListener) WaitAndShutdown() {
 		if err != nil {
 			l.Logger.Error("Shutdown request error: %v", err.Error())
 		}
+	}
+
+	// Sockets are listener-owned (task 06): perform the real close once the
+	// servers are drained — keepAliveListener.Close is a no-op by design.
+	l.releaseServeHandles()
+}
+
+// waitForDrainedJobs is the upgrade grace period (task 07): when SIGTERM
+// arrives while the node was already drained (the endpoint-driven upgrade
+// flow), running jobs get up to DRAIN_TIMEOUT to finish before the servers
+// close. A fresh SIGTERM (never drained) shuts down as before — ordinary
+// stops must not grow a five-minute tail.
+func (l *HttpListener) waitForDrainedJobs(extendGrace bool) {
+	if !extendGrace {
+		return
+	}
+
+	timeout := drain.EffectiveTimeout(config.Get().DrainTimeout())
+	if timeout <= 0 {
+		return
+	}
+
+	deadline := time.Now().Add(timeout)
+	for {
+		running := drain.RunningJobs()
+		if running == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			l.Logger.Warn("Drain timeout reached with %d job(s) still running; continuing shutdown", running)
+			return
+		}
+		l.Logger.Info("Draining: %d job(s) still running, waiting (DRAIN_TIMEOUT %s)", running, timeout.String())
+		time.Sleep(time.Second)
 	}
 }
 
@@ -591,12 +743,17 @@ func (l *HttpListener) Restart() {
 
 // region Private Methods
 func (l *HttpListener) getDefaultConfiguration() *HttpListenerOptions {
+	// Task 06: read through the config package (single source of truth) —
+	// a soft restart must see current values, not the ones cached when the
+	// common-go ConfigurationService was created.
+	cfg := config.Get()
+
 	options := HttpListenerOptions{
-		HttpPort:        l.Configuration.GetString(constants.API_PORT_ENV_VAR),
-		EnableTLS:       l.Configuration.GetBool(constants.TLS_ENABLED_ENV_VAR),
-		TLSPort:         l.Configuration.GetString(constants.TLS_PORT_ENV_VAR),
-		TLSCertificate:  l.Configuration.GetBase64(constants.TLS_CERTIFICATE_ENV_VAR),
-		TLSPrivateKey:   l.Configuration.GetBase64(constants.TLS_PRIVATE_KEY_ENV_VAR),
+		HttpPort:        cfg.ApiPort(),
+		EnableTLS:       cfg.TlsEnabled(),
+		TLSPort:         cfg.TlsPort(),
+		TLSCertificate:  cfg.TlsCertificate(),
+		TLSPrivateKey:   cfg.TlsPrivateKey(),
 		LogHealthChecks: false,
 	}
 
@@ -612,7 +769,7 @@ func (l *HttpListener) getDefaultConfiguration() *HttpListenerOptions {
 		options.DatabaseName = "users"
 	}
 
-	apiPrefix := http_helper.JoinUrl(l.Configuration.GetString("API_PREFIX"))
+	apiPrefix := http_helper.JoinUrl(cfg.ApiPrefix())
 
 	options.ApiPrefix = apiPrefix
 

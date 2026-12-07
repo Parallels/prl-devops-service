@@ -94,10 +94,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # build and publish in parallel: linux/386, linux/amd64, linux/arm64, windows/386, windows/amd64, darwin/amd64, darwin/arm64
+        # build and publish in parallel: linux/386, linux/amd64, linux/arm64, windows/amd64, darwin/amd64, darwin/arm64
         goos: [linux, windows]
         goarch: ["386", amd64, arm64]
         exclude:
+          # modernc.org/sqlite (pure-Go engine, feature #417) has no windows/386
+          # port — the leg cannot compile while database/ imports it. All seven
+          # remaining combos cross-compile clean (verified 2026-11-13).
+          - goarch: "386"
+            goos: windows
           - goarch: "386"
             goos: darwin
     steps:
@@ -179,7 +184,7 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: |
-          cd src && CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -ldflags="-s -w -X 'github.com/Parallels/prl-devops-service/version.buildVersion=$EXT_VERSION' -X 'github.com/Parallels/prl-devops-service/version.buildChannel=canary' -X 'github.com/Parallels/prl-devops-service/version.buildDate=$BUILD_DATE' -X 'github.com/Parallels/prl-devops-service/version.buildCommit=$GIT_COMMIT' -X 'github.com/Parallels/prl-devops-service/constants.AmplitudeApiKey=$AMPLITUDE_API_KEY'" -o prldevops
+          cd src && CGO_ENABLED=1 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -ldflags="-s -w -X 'github.com/Parallels/prl-devops-service/version.buildVersion=$EXT_VERSION' -X 'github.com/Parallels/prl-devops-service/version.buildChannel=canary' -X 'github.com/Parallels/prl-devops-service/version.buildDate=$BUILD_DATE' -X 'github.com/Parallels/prl-devops-service/version.buildCommit=$GIT_COMMIT' -X 'github.com/Parallels/prl-devops-service/constants.AmplitudeApiKey=$AMPLITUDE_API_KEY'" -o prldevops
       - name: Create and Unlock Temporary Keychain
         run: |
           security create-keychain -p "github" temp.keychain

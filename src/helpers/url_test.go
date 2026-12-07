@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"github.com/Parallels/prl-devops-service/constants"
 	"net"
 	"testing"
 )
@@ -196,4 +197,33 @@ func TestIsUrlAllowed_WithWhitelist(t *testing.T) {
 	}
 
 	whitelistedDomains = []string{}
+}
+
+func TestUrlSettingsReadThroughResolver(t *testing.T) {
+	t.Cleanup(func() { SetSettingResolver(nil) })
+
+	SetSettingResolver(func(key string) string {
+		if key == constants.URL_WHITELIST_ENV_VAR {
+			return "localhost, 127.0.0.1"
+		}
+		return ""
+	})
+	if err := IsUrlAllowed("http://localhost:8080"); err != nil {
+		t.Fatalf("whitelisted localhost should be allowed, got %v", err)
+	}
+
+	SetSettingResolver(func(string) string { return "" })
+	if err := IsUrlAllowed("http://localhost:8080"); err == nil {
+		t.Fatal("localhost should be blocked without a whitelist")
+	}
+
+	SetSettingResolver(func(key string) string {
+		if key == constants.DISABLE_URL_VALIDATION_ENV_VAR {
+			return "true"
+		}
+		return ""
+	})
+	if !isUrlValidationDisabled() {
+		t.Fatal("expected validation disabled via resolver")
+	}
 }

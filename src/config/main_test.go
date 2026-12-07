@@ -36,10 +36,10 @@ func TestGetKeyUsesConfigFileValueWhenEnvIsUnset(t *testing.T) {
 	unsetEnv(t, constants.DATABASE_FOLDER_ENV_VAR)
 
 	cfg := New(basecontext.NewBaseContext())
-	cfg.config.Environment = map[string]string{
+	setEnvForTest(cfg, map[string]string{
 		constants.API_PORT_ENV_VAR:        "8080",
 		constants.DATABASE_FOLDER_ENV_VAR: "/config/data",
-	}
+	})
 
 	str.Equal(t, "8080", cfg.GetKey(constants.API_PORT_ENV_VAR))
 	str.Equal(t, "/config/data", cfg.GetKey(constants.DATABASE_FOLDER_ENV_VAR))
@@ -50,10 +50,10 @@ func TestGetKeyEnvironmentOverridesConfigFileValue(t *testing.T) {
 	t.Setenv(constants.DATABASE_FOLDER_ENV_VAR, "/env/data")
 
 	cfg := New(basecontext.NewBaseContext())
-	cfg.config.Environment = map[string]string{
+	setEnvForTest(cfg, map[string]string{
 		constants.API_PORT_ENV_VAR:        "8080",
 		constants.DATABASE_FOLDER_ENV_VAR: "/config/data",
-	}
+	})
 
 	str.Equal(t, "9090", cfg.GetKey(constants.API_PORT_ENV_VAR))
 	str.Equal(t, "/env/data", cfg.GetKey(constants.DATABASE_FOLDER_ENV_VAR))
@@ -63,9 +63,9 @@ func TestGetKeyMatchesConfigFileKeysCaseInsensitively(t *testing.T) {
 	unsetEnv(t, constants.API_PORT_ENV_VAR)
 
 	cfg := New(basecontext.NewBaseContext())
-	cfg.config.Environment = map[string]string{
+	setEnvForTest(cfg, map[string]string{
 		"api_port": "8080",
-	}
+	})
 
 	str.Equal(t, "8080", cfg.GetKey(constants.API_PORT_ENV_VAR))
 }
@@ -74,9 +74,9 @@ func TestGetKeyEmptyEnvironmentValueOverridesConfigFileValue(t *testing.T) {
 	t.Setenv(constants.API_PORT_ENV_VAR, "")
 
 	cfg := New(basecontext.NewBaseContext())
-	cfg.config.Environment = map[string]string{
+	setEnvForTest(cfg, map[string]string{
 		constants.API_PORT_ENV_VAR: "8080",
-	}
+	})
 
 	str.Equal(t, "", cfg.GetKey(constants.API_PORT_ENV_VAR))
 }
@@ -280,7 +280,7 @@ func TestOrchestratorVmRefetchIntervalDefaultsToFiveMinutes(t *testing.T) {
 	unsetEnv(t, constants.ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS_ENV_VAR)
 
 	cfg := New(basecontext.NewBaseContext())
-	cfg.config.Environment = map[string]string{}
+	setEnvForTest(cfg, map[string]string{})
 
 	str.Equal(t, 5*time.Minute, cfg.OrchestratorVmRefetchInterval())
 }
@@ -289,9 +289,9 @@ func TestOrchestratorVmRefetchIntervalReadsConfigValue(t *testing.T) {
 	unsetEnv(t, constants.ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS_ENV_VAR)
 
 	cfg := New(basecontext.NewBaseContext())
-	cfg.config.Environment = map[string]string{
+	setEnvForTest(cfg, map[string]string{
 		constants.ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS_ENV_VAR: "60",
-	}
+	})
 
 	str.Equal(t, time.Minute, cfg.OrchestratorVmRefetchInterval())
 }
@@ -300,9 +300,15 @@ func TestOrchestratorVmRefetchIntervalEnvironmentOverridesConfig(t *testing.T) {
 	t.Setenv(constants.ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS_ENV_VAR, "90")
 
 	cfg := New(basecontext.NewBaseContext())
-	cfg.config.Environment = map[string]string{
+	setEnvForTest(cfg, map[string]string{
 		constants.ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS_ENV_VAR: "60",
-	}
+	})
 
 	str.Equal(t, 90*time.Second, cfg.OrchestratorVmRefetchInterval())
+}
+
+// setEnvForTest publishes an Environment snapshot directly: tests seed the
+// config file layer without touching the real file or flags.
+func setEnvForTest(cfg *Config, env map[string]string) {
+	cfg.config.Store(&ConfigFile{Environment: env})
 }

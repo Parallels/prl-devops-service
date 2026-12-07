@@ -19,6 +19,7 @@ import (
 	"github.com/Parallels/prl-devops-service/catalog/providers/aws_s3_bucket"
 	"github.com/Parallels/prl-devops-service/catalog/providers/azurestorageaccount"
 	"github.com/Parallels/prl-devops-service/catalog/providers/local"
+	"github.com/Parallels/prl-devops-service/catalog/providers/localhttp"
 	"github.com/Parallels/prl-devops-service/catalog/providers/minio"
 	"github.com/Parallels/prl-devops-service/compressor"
 	"github.com/Parallels/prl-devops-service/constants"
@@ -78,6 +79,11 @@ func NewManifestService(ctx basecontext.ApiContext) *CatalogManifestService {
 	// Adding remote services to the catalog service
 	manifestService.remoteServices = make([]interfaces.RemoteStorageService, 0)
 	manifestService.AddRemoteService(aws_s3_bucket.NewAwsS3Provider())
+	// Before the directory provider, deliberately: the two share a provider name and
+	// are told apart by which half of the connection the operator filled in. A
+	// connection that names a host is the node-to-node transport, and asking the disk
+	// provider about it first would let it answer for something it cannot serve.
+	manifestService.AddRemoteService(localhttp.NewLocalHttpProvider())
 	manifestService.AddRemoteService(local.NewLocalProvider())
 	manifestService.AddRemoteService(azurestorageaccount.NewAzureStorageAccountProvider())
 	manifestService.AddRemoteService(artifactory.NewArtifactoryProvider())
@@ -93,8 +99,12 @@ func (s *CatalogManifestService) GetProviderFromConnection(connectionString stri
 	for _, rs := range s.remoteServices {
 		check, checkErr := rs.Check(s.ctx, connectionString)
 		if checkErr != nil {
-			s.ns.NotifyErrorf("Error checking remote service %v: %v", rs.Name(), checkErr)
-			return nil, checkErr
+			// A provider that cannot read this connection is one provider's
+			// opinion, not an answer: returning here let the first provider in
+			// registration order veto every other one. The 404 below is what the
+			// caller needs when genuinely nothing matched.
+			s.ctx.LogWarnf("Skipping remote service %v: %v", rs.Name(), checkErr)
+			continue
 		}
 
 		if !check {
