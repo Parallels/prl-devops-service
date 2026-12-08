@@ -49,6 +49,8 @@ func TestEnabledModulesForReport_LegacyOmitsSqlDatabase(t *testing.T) {
 	modules := EnabledModulesForReport()
 	assert.Contains(t, modules, constants.API_MODE, "base module list must stay intact")
 	assert.NotContains(t, modules, constants.SQL_DATABASE_MODE)
+	assert.NotContains(t, modules, constants.SQL_DATABASE_TYPE_MODE_PREFIX+database.DBTypeSQLite)
+	assert.NotContains(t, modules, constants.SQL_DATABASE_TYPE_MODE_PREFIX+database.DBTypePostgres)
 }
 
 func TestEnabledModulesForReport_AppendsSqlDatabaseModule(t *testing.T) {
@@ -65,8 +67,8 @@ func TestEnabledModulesForReport_AppendsSqlDatabaseModule(t *testing.T) {
 
 	base := config.Get().GetEnabledModules()
 	modules := EnabledModulesForReport()
-	assert.Equal(t, append(base, constants.SQL_DATABASE_MODE), modules,
-		"report must equal the operator list plus the appended sql_database module")
+	assert.Equal(t, append(base, constants.SQL_DATABASE_MODE, constants.SQL_DATABASE_TYPE_MODE_PREFIX+database.DBTypeSQLite), modules,
+		"report must equal the operator list plus sql_database and its typed module")
 }
 
 // withSqlConn installs a live in-memory SQL handle (or none) behind the

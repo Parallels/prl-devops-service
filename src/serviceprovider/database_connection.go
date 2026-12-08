@@ -90,8 +90,10 @@ func EnabledModulesForReport() []string {
 		return []string{}
 	}
 	modules := cfg.GetEnabledModules()
-	if GetSQLDatabaseType() != "" {
-		modules = append(modules, constants.SQL_DATABASE_MODE)
+	if dbType := GetSQLDatabaseType(); dbType != "" {
+		// sql_database says a SQL backend is live; the typed module says which
+		// engine ("sql_database_sqlite" / "sql_database_postgres").
+		modules = append(modules, constants.SQL_DATABASE_MODE, constants.SQL_DATABASE_TYPE_MODE_PREFIX+dbType)
 		// Placement is reported when it is actually guarding dispatch, not when
 		// its flag is merely true: without the SQL data layer the reservation
 		// ledger cannot exist and admission is skipped, so an operator reading
