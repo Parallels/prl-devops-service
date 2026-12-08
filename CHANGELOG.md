@@ -5,6 +5,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] - Unreleased
 
+- feat: `enabled_modules` in the hardware info now also lists the SQL engine behind `sql_database`, as
+  `sql_database_sqlite` or `sql_database_postgres`. Like `sql_database` it is reported, never configured, and is
+  absent on the legacy JSON store.
 - fix: **credentials imported from a legacy `data.json` stayed in clear text until the next restart.** The sweep that
   encrypts clear-text credentials ran when the database connected, before the one-off JSON import, so host
   credentials, reverse proxy TLS keys, catalog manager passwords and catalog provider secrets copied from the old

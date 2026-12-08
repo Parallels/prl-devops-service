@@ -85,6 +85,10 @@ const (
 	CORS_MODE                      = "cors"
 	VM_FORCE_CACHE_REFRESH         = true
 	SQL_DATABASE_MODE              = "sql_database" // runtime-derived: the SQL (GORM) backend is the live data layer
+	// SQL_DATABASE_TYPE_MODE_PREFIX + the live engine ("sqlite" | "postgres")
+	// names the engine behind sql_database, e.g. "sql_database_sqlite". Runtime-
+	// derived and absent from VALID_MODULES, like sql_database itself.
+	SQL_DATABASE_TYPE_MODE_PREFIX = "sql_database_"
 	// PLACEMENT_MODE is runtime-derived too, and deliberately absent from
 	// VALID_MODULES: it reports that capacity admission is guarding dispatch, so
 	// it cannot be switched on by listing it in ENABLED_MODULES (which is what

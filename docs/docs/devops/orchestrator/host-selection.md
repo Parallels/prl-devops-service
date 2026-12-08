@@ -100,6 +100,8 @@ curl -s $BASE/api/v1/config/hardware | jq '{enabled_modules, orchestrator_node_i
 
 `enabled_modules` lists **`placement`** when the mechanism is guarding dispatch — which means the switch is on *and* the SQL data layer is live. A replica on the legacy JSON data layer leaves it out even with the switch on, because in that mode nothing is counting and the list would be describing an intention rather than a behaviour. It is reported, never configured: it is not a member of `ENABLED_MODULES`.
 
+When the SQL data layer is live, `enabled_modules` also carries `sql_database` and the engine in use, `sql_database_sqlite` or `sql_database_postgres`. Both are reported the same way and are not valid `ENABLED_MODULES` values.
+
 `orchestrator_node_id` is the name this replica stamps on its reservations and on the jobs it owns, and `machine_id` is the key that sets it — `PUT /v1/orchestrator/settings/values/ORCHESTRATOR_NODE_ID?node=<machine_id>`. With several replicas on one database, that per-replica layer is the only safe place for the value; see [per-replica values](../settings/overview.md#per-replica-values-node-machine-id).
 
 ### Disk Space Check
