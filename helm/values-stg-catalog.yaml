@@ -1,0 +1,8 @@
+# Staging catalog service: DSN of the catalog PostgreSQL database.
+# Applied on top of values-stg.yaml by .github/workflows/deploy-aks.yml.
+# name = Kubernetes Secret synced from Key Vault by the prl-devops-secrets app
+# (DI-azure-infra-k8s); key = its secretKey holding the catalog connection string.
+database:
+  dsnSecret:
+    name: prl-devops-service-runtime-secrets
+    key: CATALOG_DATABASE_URL
