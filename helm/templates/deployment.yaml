@@ -17,6 +17,13 @@ spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
+  {{- if include "helm.usePvc" . }}
+  # The SQLite file on the PVC must have one process at a time. A rolling
+  # update starts the new pod while the old one still holds the file, and the
+  # new pod's schema migration can then fail on the lock.
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "helm.selectorLabels" . | nindent 6 }}

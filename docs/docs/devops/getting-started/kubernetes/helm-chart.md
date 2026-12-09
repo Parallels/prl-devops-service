@@ -164,6 +164,21 @@ database:
     key: ""         # key holding the DSN inside that Secret
 ```
 
+### Storage with SQLite
+
+With SQLite (the default) the database file lives on the chart's PersistentVolumeClaim, mounted at
+`storage.databasePath`. Two settings protect it:
+
+- **The claim is kept on uninstall.** It is annotated `helm.sh/resource-policy: keep`, so `helm uninstall`
+  leaves it, and the volume behind it, in place. Installing again under the same release name and
+  namespace reuses it. Delete the claim yourself when you really want the data gone.
+- **Pods are replaced, not rolled.** The Deployment uses the `Recreate` strategy, so the old pod stops
+  before the new one starts. A rolling update would run both against the same SQLite file, and the new
+  pod's schema migration could fail on the lock. Expect a short outage during each upgrade.
+
+Keep `database.path` empty, or inside `storage.databasePath`: a database file anywhere else is on the
+container's own filesystem and is lost whenever the pod is replaced.
+
 ### Storage with PostgreSQL
 
 With `database.type: postgres` the chart no longer creates the local PersistentVolumeClaim and the
@@ -171,7 +186,7 @@ pod no longer mounts it, because the data lives in PostgreSQL. `storage.database
 meaning for SQLite and legacy installs.
 
 Switching an existing release from SQLite to PostgreSQL does **not** delete its PVC: when the claim
-already exists in the cluster the chart keeps rendering it, annotated `helm.sh/resource-policy: keep`,
+already exists in the cluster the chart keeps rendering it, still annotated `helm.sh/resource-policy: keep`,
 so Helm leaves it in place on upgrade and on uninstall. Delete it yourself once you no longer need
 the old SQLite data. The existing-claim check uses Helm's `lookup`, so it only takes effect against a
 live cluster (`helm upgrade`, or `helm template --dry-run=server`); a plain offline `helm template`

@@ -37,7 +37,15 @@ func processApi(ctx basecontext.ApiContext, cmd string) {
 	// re-arming here, the D-7 exit-1-under-API policy in mustInitGormConnection
 	// never fires on the real boot path (found by the #420 task-04 boot matrix —
 	// it had only ever "passed" in unit tests that set the command by hand).
-	config.Get().SetRunningCommand(cmd)
+	//
+	// Always record "api", never cmd: every path in here runs the API service,
+	// including no subcommand at all, which is how the Docker image, the Helm
+	// chart and the macOS daemon start it, and any unknown word that falls
+	// through cmd.Process's default branch. Recording cmd ("" in production)
+	// left the guards that compare with API_COMMAND switched off, so a failed
+	// SQL open, AutoMigrate or legacy import kept serving the wrong database
+	// (empty, or the old JSON store) instead of exiting.
+	config.Get().SetRunningCommand(constants.API_COMMAND)
 	startup.Start(ctx)
 
 	processTelemetry(cmd)
