@@ -5,6 +5,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] - Unreleased
 
+- fix: **a database failure at start no longer leaves the service running on the wrong data.** When the SQL database
+  could not be opened or migrated, or the one-off import of a legacy `data.json` failed, the service was meant to
+  stop. It only did so when started as `prl-devops-service api`. The Docker image, the Helm chart and the macOS
+  daemon start it without the `api` word, so instead it carried on: on an empty database, or by falling back to the
+  old JSON store, which looked like data had been wiped. Writes made in that state did not reach the SQL database.
+  The service now stops with the error however it is started. A pod with a database problem therefore crash-loops
+  and shows the cause in its log instead of serving.
+- fix(helm): **the SQLite volume is kept on uninstall and pods are no longer rolled.** The PersistentVolumeClaim is
+  now annotated `helm.sh/resource-policy: keep` in every mode, not only after a switch to PostgreSQL, so
+  `helm uninstall` no longer deletes the claim and, with dynamic provisioning, the disk holding the database. When
+  the chart mounts that claim the Deployment uses the `Recreate` strategy: a rolling update ran the old and new pod
+  against the same SQLite file at once, and the new pod's schema migration could fail on the lock. Upgrades now
+  have a short outage while the pod is replaced.
+
 - feat: `enabled_modules` in the hardware info now also lists the SQL engine behind `sql_database`, as
   `sql_database_sqlite` or `sql_database_postgres`. Like `sql_database` it is reported, never configured, and is
   absent on the legacy JSON store.
