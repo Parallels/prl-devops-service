@@ -3,10 +3,10 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ include "helm.fullname" . }}
-  {{- if include "helm.postgresEnabled" . }}
+  # Kept on uninstall in every mode: with SQLite this claim IS the database,
+  # and a dynamically provisioned volume is deleted along with its claim.
   annotations:
     helm.sh/resource-policy: keep
-  {{- end }}
   namespace:  {{ include "helm.namespace" . }}
   labels:
     {{- include "helm.labels" . | nindent 4 }}
