@@ -119,8 +119,11 @@ jobs:
         if: ${{ inputs.deploy_orchestrator }}
         run: |
           set -euo pipefail
+          SERVICE_VALUES="./helm/values-${{ inputs.environment }}-orchestrator.yaml"
+          [[ -f "$SERVICE_VALUES" ]] || SERVICE_VALUES="./helm/values-${{ inputs.environment }}.yaml"
           helm lint ./helm \
             -f "./helm/values-${{ inputs.environment }}.yaml" \
+            -f "$SERVICE_VALUES" \
             --set config.mode=orchestrator \
             --set fullnameOverride=prl-devops-orchestrator \
             --set image.tag="${{ inputs.image_tag }}"
@@ -134,8 +137,12 @@ jobs:
         run: |
           set -euo pipefail
 
+          SERVICE_VALUES="./helm/values-${{ inputs.environment }}-orchestrator.yaml"
+          [[ -f "$SERVICE_VALUES" ]] || SERVICE_VALUES="./helm/values-${{ inputs.environment }}.yaml"
+
           HELM_ARGS=(
             -f "./helm/values-${{ inputs.environment }}.yaml"
+            -f "$SERVICE_VALUES"
             --namespace "$K8S_NAMESPACE"
             --set "image.tag=${{ inputs.image_tag }}"
             --set config.mode=orchestrator
@@ -157,8 +164,11 @@ jobs:
         if: ${{ inputs.deploy_catalog }}
         run: |
           set -euo pipefail
+          SERVICE_VALUES="./helm/values-${{ inputs.environment }}-catalog.yaml"
+          [[ -f "$SERVICE_VALUES" ]] || SERVICE_VALUES="./helm/values-${{ inputs.environment }}.yaml"
           helm lint ./helm \
             -f "./helm/values-${{ inputs.environment }}.yaml" \
+            -f "$SERVICE_VALUES" \
             --set config.mode=catalog \
             --set fullnameOverride=prl-devops-catalog \
             --set image.tag="${{ inputs.image_tag }}"
@@ -172,8 +182,12 @@ jobs:
         run: |
           set -euo pipefail
 
+          SERVICE_VALUES="./helm/values-${{ inputs.environment }}-catalog.yaml"
+          [[ -f "$SERVICE_VALUES" ]] || SERVICE_VALUES="./helm/values-${{ inputs.environment }}.yaml"
+
           HELM_ARGS=(
             -f "./helm/values-${{ inputs.environment }}.yaml"
+            -f "$SERVICE_VALUES"
             --namespace "$K8S_NAMESPACE"
             --set "image.tag=${{ inputs.image_tag }}"
             --set config.mode=catalog

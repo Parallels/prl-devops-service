@@ -34,6 +34,15 @@ storage:
   databasePath: /go/bin/db
   autoRecover: true
 
+# SQL database backend: staging runs on PostgreSQL. Each service has its own
+# database; its DSN (database.dsnSecret) comes from the per-service overlay
+# values-stg-catalog.yaml / values-stg-orchestrator.yaml, applied by
+# deploy-aks.yml. The PVC is not mounted on PostgreSQL (helm.usePvc is false),
+# so the pod cannot read data.json from it; the PVC itself is only kept
+# (helm.keepExistingPvc) so Helm does not delete it.
+database:
+  type: "postgres"
+
 security:
   jwt:
     rsa_private_key: ""
