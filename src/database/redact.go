@@ -104,10 +104,19 @@ func scrubKeywordSecrets(s string) string {
 //     that carry password=/sslkey= tokens; deliberately NOT RedactDSN, whose
 //     recognition would collapse legitimate dial-failure prose (ops needs
 //     the addresses and retry detail there).
+//  3. fragment scrub — pgx >= 5.13 rejects whitespace inside a keyword and
+//     quotes the keyword it had read (`missing "=" after "<token>"`). That is
+//     a fragment of the DSN, not the whole input, so pass 1 cannot see it and
+//     the token may be a secret glued to junk.
 func scrubDriverError(errText, rawDSN string) string {
 	safe := errText
 	if rawDSN != "" {
 		safe = strings.ReplaceAll(safe, rawDSN, RedactDSN(rawDSN))
 	}
+	safe = pgxMissingEqualsFragment.ReplaceAllString(safe, `${1}"`+redactedDSNPlaceholder+`"`)
 	return scrubKeywordSecrets(safe)
 }
+
+// pgxMissingEqualsFragment matches the quoted keyword (Go %q form, so
+// escaped quotes are handled) in pgx's `missing "=" after "<token>"` error.
+var pgxMissingEqualsFragment = regexp.MustCompile(`(missing "=" after )"(?:[^"\\]|\\.)*"`)
