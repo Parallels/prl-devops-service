@@ -17,14 +17,14 @@ jobs:
   guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: src/go.mod
       # action v7+: the golangci-lint v2 line (required — the repo config is
       # v2 schema). v6 hard-fails on v2 version strings ("invalid version
       # string 'v2.14.0'"); this pin caused the guard's first CI red.
-      - uses: golangci/golangci-lint-action@v7
+      - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14.0
           working-directory: src
