@@ -53,9 +53,11 @@ func RegisterV1Handlers(ctx basecontext.ApiContext) error {
 		registerSettingsHandlers(ctx, version)
 		// Privileged console for configuring OTHER nodes.
 		registerOrchestratorSettingsHandlers(ctx, version)
-	} else if config.Get().IsHost() {
-		// Host running as a service (directly-connected UI): self console,
-		// no privileged routes — a host never manages other nodes.
+	} else if config.Get().IsHost() || config.Get().IsCatalog() {
+		// Host running as a service (directly-connected UI) or a catalog node:
+		// self console, no privileged routes — only the orchestrator manages
+		// other nodes. The settings service starts on every node, so a
+		// catalog-only node has a local layer to read and edit too.
 		registerSettingsHandlers(ctx, version)
 	}
 	registerSshHandlers(ctx, version)
