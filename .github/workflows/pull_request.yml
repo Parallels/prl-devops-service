@@ -133,7 +133,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s
           --health-retries 10 --health-timeout 5s
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Setup Go 1.21.x
         uses: actions/setup-go@v4
         with:
@@ -154,7 +154,7 @@ jobs:
     runs-on: macos-latest
     needs: []                      # parallel with the unit and Postgres legs
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Setup Go
         uses: actions/setup-go@v4
         with:
