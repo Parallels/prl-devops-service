@@ -6,7 +6,7 @@ package controllers
 //     effective view (value + source + shadowing) + drift + node posture
 //   - PUT/DELETE /settings/values/{key}: the host persona's LOCAL layer
 //     (managed pushes keep shadowing local edits, marked shadowed_by).
-//     Registered on host nodes only — "self" without a scope is always us.
+//     Registered on host and catalog nodes — "self" without a scope is always us.
 //
 // Everything the orchestrator owns — its own values and the management of
 // OTHER nodes — follows the established /orchestrator/... convention and is
@@ -74,7 +74,7 @@ func registerSettingsHandlers(ctx basecontext.ApiContext, version string) {
 	// Self writes hit the LOCAL layer — the host persona's own edits. The
 	// orchestrator's own values live under /orchestrator/settings/values,
 	// mirroring how every other orchestrator-owned resource is routed.
-	if config.Get().IsHost() {
+	if config.Get().IsHost() || config.Get().IsCatalog() {
 		restapi.NewController().
 			WithMethod(restapi.PUT).
 			WithVersion(version).
