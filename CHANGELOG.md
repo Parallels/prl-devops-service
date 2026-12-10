@@ -5,6 +5,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] - Unreleased
 
+- feat: **new `s3-compatible` catalog storage provider** for MinIO, Cloudflare R2, Ceph, Wasabi and other S3 API
+  services, with streamed pulls like the AWS provider. Behaviour is chosen by a profile detected from the endpoint
+  (or set with `profile=`) and every setting can be overridden in the connection string. The `r2` profile signs
+  uploads with an unsigned payload over HTTPS, which fixes `XAmzContentSHA256Mismatch` when pushing to Cloudflare R2.
+  The `minio` provider is unchanged. See the catalog concepts page for the options.
+
 - fix: **a database failure at start no longer leaves the service running on the wrong data.** When the SQL database
   could not be opened or migrated, or the one-off import of a legacy `data.json` failed, the service was meant to
   stop. It only did so when started as `prl-devops-service api`. The Docker image, the Helm chart and the macOS
