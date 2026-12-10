@@ -21,6 +21,7 @@ import (
 	"github.com/Parallels/prl-devops-service/catalog/providers/local"
 	"github.com/Parallels/prl-devops-service/catalog/providers/localhttp"
 	"github.com/Parallels/prl-devops-service/catalog/providers/minio"
+	"github.com/Parallels/prl-devops-service/catalog/providers/s3compatible"
 	"github.com/Parallels/prl-devops-service/compressor"
 	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/Parallels/prl-devops-service/errors"
@@ -88,6 +89,7 @@ func NewManifestService(ctx basecontext.ApiContext) *CatalogManifestService {
 	manifestService.AddRemoteService(azurestorageaccount.NewAzureStorageAccountProvider())
 	manifestService.AddRemoteService(artifactory.NewArtifactoryProvider())
 	manifestService.AddRemoteService(minio.NewMinioProvider())
+	manifestService.AddRemoteService(s3compatible.NewS3CompatibleProvider())
 	return manifestService
 }
 

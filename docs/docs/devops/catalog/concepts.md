@@ -21,6 +21,7 @@ This is the designated storage location for all large files. The service can hav
 * [Azure Blob Storage](https://azure.microsoft.com/en-us/services/storage/blobs/)
 * [Jfrog Artifactory](https://jfrog.com/artifactory/)
 * [MinIO](https://min.io/)
+* Any S3 compatible service, such as [Cloudflare R2](https://developers.cloudflare.com/r2/), Ceph or Wasabi (`s3-compatible`)
 * A local directory, or the same directory served over HTTP by another node (`local-storage`)
 
 ## Connection String
@@ -52,6 +53,34 @@ provider=artifactory;url=<artifactory_url_without_artifact>;repo=<repo_name>;acc
 ```bash
 provider=minio;bucket=<bucket-name>;endpoint=<minio-endpoint>;access_key=<minio-access-key>;secret_key=<minio-secret-key>
 ```
+
+### S3 compatible (Cloudflare R2, MinIO, Ceph, Wasabi...)
+
+```bash
+provider=s3-compatible;bucket=<bucket-name>;endpoint=<endpoint-url>;access_key=<access-key>;secret_key=<secret-key>
+```
+
+Services that speak the S3 API differ in small details, so the provider applies a *profile* that is detected
+from the endpoint and can be overridden. Pulls are streamed and decompressed as they download, as with AWS S3.
+
+| Option | Default | Description |
+|---|---|---|
+| `profile` | `auto` | `auto`, `generic`, `minio` or `r2`. `auto` picks `r2` for `*.r2.cloudflarestorage.com` endpoints and `generic` otherwise. |
+| `region` | profile default (`auto` for R2, `us-east-1` otherwise) | Signing region. |
+| `use_ssl` | `true` | Only used when the endpoint has no `http://` or `https://` prefix. |
+| `ignore_cert` | `false` | Skip TLS certificate verification. |
+| `path_style` | `true` | Address the bucket by path instead of by host name. |
+| `payload_signing` | profile default | `signed` or `unsigned`. Cloudflare R2 rejects signed uploads with `XAmzContentSHA256Mismatch`, so the `r2` profile sends the body unsigned. This is only ever done over HTTPS. |
+| `session_token` | | Optional temporary credentials token. |
+| `use_environment_authentication` | `false` | Read the keys from the `AWS_*` environment variables instead of `access_key` and `secret_key`. |
+
+Example for Cloudflare R2 (do not set `region` unless you need to):
+
+```bash
+provider=s3-compatible;bucket=<bucket-name>;endpoint=https://<account-id>.r2.cloudflarestorage.com;access_key=<access-key>;secret_key=<secret-key>
+```
+
+The existing `minio` provider keeps working unchanged. New setups should prefer `s3-compatible`.
 
 ### Local storage
 
