@@ -318,6 +318,26 @@ categories:
           path: /config/diskspace
           description: This endpoint returns the available disk space for the cache folder.
           title: Gets the Parallels disk space information
+        - anchor: /v1/config/tools/drain-post
+          method: post
+          path: /v1/config/tools/drain
+          description: 'Puts the node into drain mode: the health probe reports DRAINING (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After, and running jobs keep working up to DRAIN_TIMEOUT. Idempotent — draining an already draining node just re-reports the state.'
+          title: Drains the node
+        - anchor: /v1/config/tools/undrain-post
+          method: post
+          path: /v1/config/tools/undrain
+          description: 'Returns the node to active service: the probe reports OK again and new jobs are admitted. Running jobs are untouched.'
+          title: Leaves drain mode
+        - anchor: /v1/config/tools/reload-post
+          method: post
+          path: /v1/config/tools/reload
+          description: Re-reads the configured certificate source (env, files or macOS Keychain) and/or the configuration file, depending on scope (tls, config or all). Candidates are validated before any swap; on any failure the previous certificate or configuration keeps serving and the reason is reported in "errors". Key material and secret values are never echoed.
+          title: Reloads the TLS certificate
+        - anchor: /v1/config/tls-get
+          method: get
+          path: /v1/config/tls
+          description: 'Returns the non-secret description of the certificate currently served: source, subject, issuer, serial, validity window and the last reload diagnostics. Key material is never exposed.'
+          title: Gets the TLS certificate status
         - anchor: /v1/orchestrator/hosts/{id}/logs-get
           method: get
           path: /v1/orchestrator/hosts/{id}/logs
@@ -331,7 +351,7 @@ categories:
         - anchor: /health/probe-get
           method: get
           path: /health/probe
-          description: This endpoint returns the API Health Probe
+          description: without treating the node as unhealthy.
           title: Gets the API Health Probe
     - name: Events
       path: events
