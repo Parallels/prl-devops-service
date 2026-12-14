@@ -326,6 +326,117 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not, with the evidence level per operation, verified against Parallels Desktop `prlctl` 27.1.0 (58756);
   [Behaviour and Limits](/prl-devops-service/docs/devops/vm-devices/behavior-and-limits/) is its reference.
 
+- feat: new `s3-compatible` catalog storage provider for MinIO, Cloudflare R2 and other S3 API services, with streamed pulls
+- fix: pushing to Cloudflare R2 no longer fails with XAmzContentSHA256Mismatch when using the `s3-compatible` provider
+- docs: document the `s3-compatible` connection string and options in the catalog concepts page
+- feat: TLS certificates hot-reload on Linux, macOS and Windows from files (TLS_CERTIFICATE_SOURCE=file), so a certbot / Let's Encrypt or cert-manager renewal is served without a restart or a deploy hook
+- feat: a renewed certificate is only swapped in when the new pair validates (key matches, chain parses, valid now, not older than the one served), so a half-written, corrupt or expired renewal keeps the working certificate
+- feat: certificates reload on a timer (TLS_CERT_RELOAD_INTERVAL), on SIGHUP or through POST /v1/config/tools/reload, with expiry warnings at 30, 14, 7 and 1 days
+- feat: GET /v1/config/tls reports the served certificate and the last reload error, never key material
+- feat: TLS certificates can be served from the macOS Keychain with non-exportable keys (beta), with prldevops tls inspect and prldevops tls trust
+- feat: configuration changes apply live through tiers: immediate, soft restart without dropping listeners, or reported as needing a process restart
+- feat: POST /v1/config/tools/drain and undrain park a node for upgrades; the health probe answers DRAINING and running jobs finish, with SIGTERM drain governed by DRAIN_TIMEOUT
+- fix: the macOS Keychain TLS source builds against the macOS 27 SDK and names the fix when the key prompt is dismissed
+- fix: POST /v1/config/tools/reload accepts a request body of at most 4 KiB
+- chore: macOS release builds compile with CGO_ENABLED=1 and CI vets and tests the Keychain code
+- test: qa/tls-keychain-live-reload builds and signs the current checkout, runs the automated scenarios (including certbot-style symlink swaps) and adds a guided script for the manual ones
+- docs: TLS certificates (file, certbot / Let's Encrypt, Kubernetes / cert-manager, Keychain), live reload and drain documented under docs/docs/devops
+- Encrypted stored credentials with ENCRYPTION_PRIVATE_KEY on SQLite and PostgreSQL: catalog manager passwords and API keys, orchestrator host authentication, reverse proxy TLS private keys, and catalog provider secrets (one sealed envelope per provider)
+- Without a key nothing is refused: credentials are stored in clear text as before and a warning counts them; adding a key later encrypts existing clear-text values on the next start
+- Host-only nodes (host module, SQLite) generate a private local credentials.key (ENCRYPTION_AUTO_KEY=false disables it); orchestrators, catalog nodes and PostgreSQL nodes never do
+- Reads fail loudly under the wrong key instead of returning empty credentials, and routine host refreshes no longer rewrite unchanged credentials
+- Credentials are decrypted by the node that owns them and handed on to the node that needs them, so nodes with different keys keep working together
+- Catalog manager credentials are never returned by the API (masked as ********) and a failed encryption no longer silently drops a value
+- The reverse proxy TLS private key is no longer returned by any API response (masked; the certificate stays readable); sending the mask back in an update keeps the stored key and creating a host with it is refused
+- Fixed credentials imported from a legacy data.json staying in clear text until the next restart: the import now encrypts what it copied in the same start
+- JSON import now keys vm_snapshots on (host_id, vm_id, id), same as the table
+- Fixed VM snapshots that could not be cached by an orchestrator (UNIQUE vm_snapshots.id when the same snapshot is stored for a host and for the local store): primary key is now (host_id, vm_id, id), migrated at start on SQLite (rebuild) and PostgreSQL (key replaced) with no row lost
+- SQLite database file and its -wal/-shm files are created owner-only (0600) and an existing world-readable file is restricted at start
+- Helm: no PVC is created or mounted when database.type is postgres, and an existing PVC is kept, never deleted
+- Added qa/sql-backends, a black-box runbook that runs the assembled service on SQLite and PostgreSQL and diffs the outcomes (auth, API keys, encryption at rest, upgrade from a JSON data.json, restarts, concurrency, VM mirroring)
+- Docs: database-upgrade.md now has a pre-upgrade checklist, a credential encryption section, a "what can go wrong" table and three rollback paths; configuration.md, helm-chart.md and postgresql.md updated
+- Tests added for the secret codec, backfill, host-only key, catalog manager mapper and controller, TLS masking, vm_snapshots migration and composite-key import, SQLite permissions and the import hook
+- feat: virtual machine devices get a typed, validating API under `/v2` (`/v2/machines/{id}/devices…`), with the same operations mirrored on the orchestrator through both route families
+- feat: device mutations report the resulting device, `boot_order`, `vm_state`, `requires_restart` and `warnings`, and fail with a machine-readable slug
+- feat: guards refuse unsafe device changes: disk images already attached to any VM, shrinking a disk, resizing on a running VM, and detaching or destroying a disk referenced by a snapshot
+- feat: add API version 2 registration and a `Patch` verb on the internal API client
+- feat: typed serial ports and disk `state` in the VM hardware model
+- fix: `device/remove` on `PUT /v1/machines/{id}/set` no longer fails with `invalid operation remove`; `device/connect` is accepted by validation as well
+- fix: unknown device names return 404 instead of 400; attaching an image already on the same VM returns 409 instead of 500
+- docs: new "Managing VM Devices" guide section, regenerated swagger, Postman collection and API reference pages, CHANGELOG entry
+- test: manual QA runbook runner for the v2 device API (`qa/vm-devices-api-v2/`)
+- fix: two concurrent VM creates targeting the same host are no longer both accepted; placement now claims capacity per host before dispatch and refuses with the shortage named
+- feat: orchestrator capacity reservation ledger with a lease, a reconciler and a fail-closed 503, configurable through `PLACEMENT_*` settings
+- feat: cluster-wide VM name uniqueness per owner, including creates still in flight
+- feat: optional host-side CPU admission gate (`VM_CPU_ADMISSION_ENABLED`, `VM_CPU_OVERCOMMIT_RATIO`)
+- feat: per-replica settings (`node:<machine-id>` scope) and replica identity, so several orchestrators can share one database
+- feat: `GET /v1/config/hardware` reports `orchestrator_node_id`, `machine_id` and `placement`; host resources report `pending_cpu` and `pending_memory`
+- feat: a node can serve catalog machines over HTTP from its own directory
+- feat: local testing stack (`make dev-local-*`, `make dev-host-*`) with an automated placement QA in `qa/vm-placement-reservations`
+- fix: pulls from a catalog node's HTTP endpoints no longer fail at the metadata file
+- fix: concurrent catalog creates no longer fail each other on the cache-folder access test
+- fix: per-replica settings written with `?node=` now keep their value
+- fix: catalog manager credentials work with PKCS#8 RSA keys and are stored as text, which fixes the UTF-8 insert error on Postgres
+- fix: URL whitelist/validation, node id, reverse-proxy timeout and migrate dry-run settings now honour the config file
+- Reworked the settings endpoint
+- Added the settings documentation
+- Updated the documentations and api reference
+- fix: Issue where the hardware was not being reported due to incorrect json mapping
+- feat: add synchronization logic for HOST_MODE with Parallels Desktop
+- test: implement tests for host module synchronization behavior
+- feat: add GORM-based settings persistence layer
+- feat: implement synchronization engine for settings
+- feat: create effective value views for settings
+- test: add unit tests for effective value views and synchronization
+- feat: add SqlDatabaseType to OrchestratorHost and related models
+- feat: implement GetSQLDatabaseType function for runtime SQL engine reporting
+- feat: update EnabledModulesForReport to include sql_database module
+- test: add tests for SQL database type reporting functionality
+- feat: GORM-backed SQL data layer — records live in SQLite (`prl-devops.db`) by default
+- feat: PostgreSQL backend via `DB_TYPE=postgres` + `DB_DSN` (enablement in progress; SQLite is the supported default)
+- feat: automatic import of legacy `data.json` into the SQL store on first start, with completion marker
+- feat: `DB_*` environment variables and flat `db_*` config keys with validation and secret-safe logging
+- feat: Helm chart `database.*` values for SQL storage
+- deprecated: legacy JSON data layer; removal scheduled for v1.3.0; `DB_TYPE=legacy` stays as a documented escape hatch until then
+- fix: a malformed database connection string no longer leaks DSN secrets into boot logs
+- fix: flaky test suite — race-detector cluster and temp-dir daemon cleanup stabilized
+- docs: Configuration, Upgrading to the SQL Database and PostgreSQL Setup guides; architecture/README updates
+- test: SQL data-layer parity harness and per-domain test suites
+- chore: gorm/sqlite/pgx dependencies; CI guard against new legacy-engine callers
+- Use HTTPS for public-IP discovery with five-second attempt timeouts and a three-second curl connection timeout.
+- Preserve the wget fallback and existing IP cache.
+- Add regression coverage using fake executables without network calls.
+- Enable file logging in staging and production, writing to tmp rather than the database volume.
+- chore: install missing stylesheet dependencies in the documentation workflow
+- deps: bump golangci/golangci-lint-action from 7 to 9
+- deps: bump actions/checkout from 4 to 7
+- deps: bump github.com/glebarez/go-sqlite from 1.21.2 to 1.23.0 in /src
+- deps: bump golang.org/x/crypto from 0.59.0 to 0.60.0 in /src
+- deps: bump github.com/jackc/pgx/v5 from 5.10.0 to 5.13.0 in /src
+- deps: bump golang.org/x/sys from 0.50.0 to 0.51.0 in /src
+- deps: bump json from 3.1.0 to 3.2.0 in /docs
+- deps: bump github.com/go-sql-driver/mysql from 1.10.2 to 1.11.0 in /src
+- deps: bump azure/setup-kubectl from 4 to 5
+- deps: bump docker/setup-buildx-action from 3 to 4
+- deps: bump actions/checkout from 4 to 7
+- deps: bump actions/upload-pages-artifact from 3 to 5
+- deps: bump actions/deploy-pages from 4 to 5
+- deps: bump golang.org/x/crypto from 0.58.0 to 0.59.0 in /src
+- deps: bump github.com/go-sql-driver/mysql from 1.7.1 to 1.10.2 in /src
+- deps: bump github.com/swaggo/swag from 1.16.3 to 1.16.6 in /src
+- deps: bump golang.org/x/sys from 0.49.0 to 0.50.0 in /src
+- deps: bump bulma-clean-theme from 0.13.3 to 1.3.1 in /docs
+- deps: bump jekyll-feed from 0.17.0 to 0.18.0 in /docs
+- deps: bump jekyll-redirect-from from 0.16.0 to 0.17.0 in /docs
+- deps: bump actions/setup-node from 3 to 7
+- deps: bump actions/setup-go from 4 to 7
+- deps: bump azure/login from 2 to 3
+- deps: bump docker/build-push-action from 6 to 7
+- deps: bump github.com/go-jose/go-jose/v4 from 4.1.6 to 4.1.9 in /src
+- deps: bump github.com/swaggo/files/v2 from 2.0.0 to 2.0.2 in /src
+- deps: bump github.com/stretchr/testify from 1.11.1 to 1.12.1 in /src
+- deps: bump golang.org/x/text from 0.39.0 to 0.44.0 in /src
+- deps: bump github.com/amplitude/analytics-go from 1.0.1 to 1.3.1 in /src
 ## [1.1.9] - 2026-11-12
 
 - fix: ensure archive entry names are relative and handle leading separators

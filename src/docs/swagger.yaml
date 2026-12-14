@@ -26,6 +26,18 @@ definitions:
       EventTypeStats: Statistics events
       EventTypeSystem: System-level events
       EventTypeSystemLogs: System logs events
+    x-enum-descriptions:
+    - Broadcasts to all subscribers
+    - PDFM-specific events
+    - System-level events
+    - System logs events
+    - Health check events
+    - Orchestrator events
+    - Statistics events
+    - Reverse Proxy events
+    - Catalog cache events
+    - Job Manager events
+    - Auth events (users, roles, claims)
     x-enum-varnames:
     - EventTypeGlobal
     - EventTypePDFM
@@ -1564,6 +1576,7 @@ definitions:
     - 10
     - 11
     - 12
+    format: int64
     type: integer
     x-enum-varnames:
     - OAuthInvalidRequestError
@@ -3220,7 +3233,7 @@ info:
     url: http://www.apache.org/licenses/LICENSE-2.0.html
   termsOfService: http://swagger.io/terms/
   title: Parallels Desktop DevOps Service
-  version: 1.1.9
+  version: 1.2.0
 paths:
   /config/diskspace:
     post:
