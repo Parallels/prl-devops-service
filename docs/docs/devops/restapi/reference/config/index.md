@@ -293,26 +293,6 @@ categories:
           path: /v1/config/tools/restart
           description: This endpoint restarts the API Service
           title: Restarts the API Service
-        - anchor: /v1/config/tools/reload-post
-          method: post
-          path: /v1/config/tools/reload
-          description: Re-reads the configured certificate source and/or the configuration file, depending on scope (tls, config or all), with optional dry_run. Candidates are validated before any swap; on failure the previous certificate or configuration keeps serving and the reason is reported in errors. Requires the SUPER_USER role.
-          title: Reloads the TLS certificate and/or the configuration
-        - anchor: /v1/config/tls-get
-          method: get
-          path: /v1/config/tls
-          description: Returns the non-secret description of the certificate currently served (source, subject, issuer, serial, validity) and the last reload diagnostics. Requires the SUPER_USER role.
-          title: Gets the TLS certificate status
-        - anchor: /v1/config/tools/drain-post
-          method: post
-          path: /v1/config/tools/drain
-          description: Puts the node into drain mode. The health probe reports DRAINING (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After, and running jobs finish up to DRAIN_TIMEOUT (overridable per call with timeout_seconds). Idempotent. Requires the SUPER_USER role.
-          title: Drains the node
-        - anchor: /v1/config/tools/undrain-post
-          method: post
-          path: /v1/config/tools/undrain
-          description: Returns the node to active service. The probe reports OK again and new jobs are admitted. Running jobs are untouched. Requires the SUPER_USER role.
-          title: Leaves drain mode
         - anchor: /v1/config/hardware-get
           method: get
           path: /v1/config/hardware
@@ -338,6 +318,26 @@ categories:
           path: /config/diskspace
           description: This endpoint returns the available disk space for the cache folder.
           title: Gets the Parallels disk space information
+        - anchor: /v1/config/tools/drain-post
+          method: post
+          path: /v1/config/tools/drain
+          description: 'Puts the node into drain mode: the health probe reports DRAINING (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After, and running jobs keep working up to DRAIN_TIMEOUT. Idempotent — draining an already draining node just re-reports the state.'
+          title: Drains the node
+        - anchor: /v1/config/tools/undrain-post
+          method: post
+          path: /v1/config/tools/undrain
+          description: 'Returns the node to active service: the probe reports OK again and new jobs are admitted. Running jobs are untouched.'
+          title: Leaves drain mode
+        - anchor: /v1/config/tools/reload-post
+          method: post
+          path: /v1/config/tools/reload
+          description: Re-reads the configured certificate source (env, files or macOS Keychain) and/or the configuration file, depending on scope (tls, config or all). Candidates are validated before any swap; on any failure the previous certificate or configuration keeps serving and the reason is reported in "errors". Key material and secret values are never echoed.
+          title: Reloads the TLS certificate
+        - anchor: /v1/config/tls-get
+          method: get
+          path: /v1/config/tls
+          description: 'Returns the non-secret description of the certificate currently served: source, subject, issuer, serial, validity window and the last reload diagnostics. Key material is never exposed.'
+          title: Gets the TLS certificate status
         - anchor: /v1/orchestrator/hosts/{id}/logs-get
           method: get
           path: /v1/orchestrator/hosts/{id}/logs
@@ -351,7 +351,7 @@ categories:
         - anchor: /health/probe-get
           method: get
           path: /health/probe
-          description: This endpoint returns the API Health Probe. Always HTTP 200; while the node is drained the status reads DRAINING so load balancers and the orchestrator stop admitting work without treating the node as unhealthy.
+          description: without treating the node as unhealthy.
           title: Gets the API Health Probe
     - name: Events
       path: events
@@ -1965,6 +1965,339 @@ endpoints:
             }
           title: Go
           language: go
+    - title: Drains the node
+      description: 'Puts the node into drain mode: the health probe reports DRAINING (still HTTP 200), new jobs and long operations are refused with 503 and Retry-After, and running jobs keep working up to DRAIN_TIMEOUT. Idempotent — draining an already draining node just re-reports the state.'
+      requires_authorization: true
+      category: Config
+      category_path: config
+      path: /v1/config/tools/drain
+      method: post
+      parameters:
+        - name: request
+          required: false
+          type: body
+          value_type: object
+          description: Optional per-drain timeout (seconds)
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "202"
+          code_description: Accepted
+          title: models.DrainResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "403"
+          code_description: Forbidden
+          title: models.OAuthErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/config/tools/drain' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v1/config/tools/drain");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/config/tools/drain"
+              method := "post"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Leaves drain mode
+      description: 'Returns the node to active service: the probe reports OK again and new jobs are admitted. Running jobs are untouched.'
+      requires_authorization: true
+      category: Config
+      category_path: config
+      path: /v1/config/tools/undrain
+      method: post
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.DrainResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "403"
+          code_description: Forbidden
+          title: models.OAuthErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/config/tools/undrain' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v1/config/tools/undrain");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/config/tools/undrain"
+              method := "post"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Reloads the TLS certificate
+      description: Re-reads the configured certificate source (env, files or macOS Keychain) and/or the configuration file, depending on scope (tls, config or all). Candidates are validated before any swap; on any failure the previous certificate or configuration keeps serving and the reason is reported in "errors". Key material and secret values are never echoed.
+      requires_authorization: true
+      category: Config
+      category_path: config
+      path: /v1/config/tools/reload
+      method: post
+      parameters:
+        - name: request
+          required: false
+          type: body
+          value_type: object
+          description: Reload scope (tls, config or all) and optional dry_run
+          body: '{ object }'
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.ConfigReloadResponse
+          language: json
+        - code_block: '{ object }'
+          code: "400"
+          code_description: Bad Request
+          title: models.ApiErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "403"
+          code_description: Forbidden
+          title: models.OAuthErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/config/tools/reload' \n--header 'Authorization ••••••'\n--header 'Content-Type: application/json' \n--data '{ object }'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/api/v1/config/tools/reload");
+            request.Headers.Add("Authorization", "••••••");
+            request.Headers.Add("Content-Type", "application/json");
+            request.Content = new StringContent("{ object }");
+            request.Content = content;
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/config/tools/reload"
+              method := "post"
+              payload := strings.NewReader(`{ object }`)
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
+    - title: Gets the TLS certificate status
+      description: 'Returns the non-secret description of the certificate currently served: source, subject, issuer, serial, validity window and the last reload diagnostics. Key material is never exposed.'
+      requires_authorization: true
+      category: Config
+      category_path: config
+      path: /v1/config/tls
+      method: get
+      response_blocks:
+        - code_block: '{ object }'
+          code: "200"
+          code_description: OK
+          title: models.TlsCertificateStatus
+          language: json
+        - code_block: '{ object }'
+          code: "401"
+          code_description: Unauthorized
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "403"
+          code_description: Forbidden
+          title: models.OAuthErrorResponse
+          language: json
+        - code_block: '{ object }'
+          code: "404"
+          code_description: Not Found
+          title: models.ApiErrorResponse
+          language: json
+      example_blocks:
+        - code_block: "curl --location 'http://localhost/api/v1/config/tls' \n--header 'Authorization ••••••'\n"
+          title: cURL
+          language: powershell
+        - code_block: |
+            var client = new HttpClient();
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/v1/config/tls");
+            request.Headers.Add("Authorization", "••••••");
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var responseString = await response.Content.ReadAsStringAsync();
+          title: C#
+          language: csharp
+        - code_block: |
+            package main
+
+            import (
+              "fmt"
+              "net/http"
+              "strings"
+              "io"
+            )
+
+            func main() {
+              url := "http://localhost/api/v1/config/tls"
+              method := "get"
+              client := &http.Client{}
+              req, err := http.NewRequest(method, url, payload)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              req.Header.Add("Content-Type", "application/json")
+
+              req.Header.Add("Authorization", "••••••")
+              res, err := client.Do(req)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              defer res.Body.Close()
+              body, err := io.ReadAll(res.Body)
+              if err != nil {
+                fmt.Println(err)
+                return
+              }
+              fmt.Println(string(body))
+            }
+          title: Go
+          language: go
     - title: Gets the orchestrator host system logs from the disk
       description: This endpoint returns the orchestrator host system logs from the disk
       requires_authorization: true
@@ -2105,7 +2438,7 @@ endpoints:
           title: Go
           language: go
     - title: Gets the API Health Probe
-      description: This endpoint returns the API Health Probe
+      description: without treating the node as unhealthy.
       requires_authorization: true
       category: Config
       category_path: config
