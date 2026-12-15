@@ -442,8 +442,9 @@ func GetCatalogManagersHandler() restapi.ControllerHandler {
 			}
 		}
 
-		// determine if we should show credentials (e.g if they are an admin or owner)
-		// For list, we'll obscure it to be safe, they can GET individually if they want to view details
+		// The list response stays masked even for internal callers: one GET returning every
+		// credential of every manager would turn the list endpoint into a credential dump.
+		// A single GET may open the credential for an internal caller that is authorized.
 		response := mappers.ToCatalogManagerResponseList(filteredMgrs)
 
 		w.WriteHeader(http.StatusOK)
@@ -525,6 +526,19 @@ func GetCatalogManagerByIdHandler() restapi.ControllerHandler {
 
 		if !isAuthorized {
 			ReturnApiError(ctx, w, models.NewFromErrorWithCode(errors.New("Not authorized to view this catalog manager"), http.StatusForbidden))
+			return
+		}
+
+		if isInternalClient(r) {
+			// The internal caller is authorized by the same checks the masked shape
+			// respects; it may see the clear credential. The list endpoint stays masked.
+			response, err := internalCatalogManagerResponse(mgr)
+			if err != nil {
+				ReturnApiError(ctx, w, models.NewFromErrorWithCode(err, http.StatusInternalServerError))
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(response)
 			return
 		}
 
