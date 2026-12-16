@@ -11,6 +11,7 @@ import (
 	"github.com/Parallels/prl-devops-service/telemetry"
 
 	"github.com/google/uuid"
+	"github.com/gorilla/mux"
 )
 
 func RequestIdMiddlewareAdapter() Adapter {
@@ -56,7 +57,7 @@ func LoggerMiddlewareAdapter(logHealthCheck bool) Adapter {
 						properties["sourceId"] = sourceId
 					}
 					properties["method"] = r.Method
-					properties["path"] = r.URL.Path
+					properties["path"] = telemetryRoutePath(r)
 					telemetry.TrackEvent(telemetry.NewTelemetryItem(ctx, telemetry.EventApiLog, properties, nil))
 				}
 			}
@@ -64,6 +65,19 @@ func LoggerMiddlewareAdapter(logHealthCheck bool) Adapter {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// telemetryRoutePath returns the route template that matched the request
+// (e.g. /api/v1/orchestrator/machines/{id}/status) so telemetry can be
+// aggregated per endpoint instead of per resource id. It falls back to the
+// raw path when no route template is available.
+func telemetryRoutePath(r *http.Request) string {
+	if route := mux.CurrentRoute(r); route != nil {
+		if tpl, err := route.GetPathTemplate(); err == nil && tpl != "" {
+			return tpl
+		}
+	}
+	return r.URL.Path
 }
 
 func isRequestFromOrchestratorRefresh(r *http.Request) bool {
