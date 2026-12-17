@@ -5,6 +5,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] - Unreleased
 
+- feat: **anonymous, aggregated telemetry for finding instability.** API calls are no longer sent one event per
+  request with the raw URL. They are aggregated and sent every 5 minutes as `PD-DEVOPS::API_STATS`, grouped by route
+  template (`/api/v1/orchestrator/machines/{id}/status`, so calls for different ids add up), status code, an error
+  class (`client`, `auth`, `server`) and a probable-cause `error_kind`, with count and p50/p95/max latency. New
+  events: `API_PANIC` for recovered handler panics, `JOB` for every finished job (duration, step counts, failed step,
+  error kind), and `COMMAND_STATS` for the duration and failures of `prlctl`, `prlsrvctl`, `prl_disk_tool`, `packer`
+  and `git`. The heartbeat now carries a coarse host profile: OS and Parallels Desktop versions, CPU, bucketed RAM
+  and disk, VM counts by guest OS, and the service's own goroutine, memory and uptime figures. Only fixed
+  vocabularies and numbers are sent; error text, ids, names, paths and hosts never are. See the new Telemetry page.
+- feat(telemetry): **a stable anonymous id for deployments that move, and a replica count.** In Kubernetes the machine
+  id is the node's, so pods reported as different users, or as one. In a pod the service now creates a random id once
+  and keeps it in the database (new table `telemetry_identity`), so every replica and every redeploy that uses that
+  database reports as the same user, with nothing to configure. Outside Kubernetes the machine id is used as before,
+  so existing installs keep their id; Kubernetes installs get a new id once. `TELEMETRY_INSTALL_ID` (a random UUID) is
+  an optional override. A deployment with no usable id used to be reported under one shared fixed user; it now gets a
+  random id for the process and is marked `install_id_source=ephemeral`. Every event also has an `instance_id` (a hash
+  of a random value created at startup), so the number of running replicas per user is the number of distinct
+  `instance_id` values in a window.
+- fix(telemetry): **telemetry events sent on behalf of clients are now filtered.** The event a client sends with a catalog
+  pull (or a PDFile `CLIENT` line) was forwarded to Amplitude as is, including its event name, properties and ids.
+  Now only the event `DEVOPS::PULL_MANIFEST` is accepted, event and user properties are dropped, and the client id
+  is used only if it is a random UUID, in which case it is hashed. An `origin` label is kept if it is a short slug.
+  The PDFile path used to send `DEVOPS:PULL_MANIFEST` (one colon) and now sends the same name as the API, and its
+  `success` value now reflects the result of the pull. The payload that was printed to stdout is no longer printed.
+- feat(telemetry): **`PD-DEVOPS::VM_OPERATION` shows which kinds of VMs are pulled, cloned and created.** One anonymous
+  event per catalog pull, clone and packer-template create: guest OS, architecture, bucketed image size, catalog
+  storage provider type, cache hit or miss, a class for the destination (default, user home, external volume) and
+  duration and outcome. No names, ids, versions, hosts or paths.
+- fix(telemetry): **telemetry no longer sends the raw machine id.** `hardware_id`, the Parallels Desktop license UUID
+  (`pd_uuid`) and the client supplied `sourceId` are dropped, and the device id is now a SHA-256 hash. The `user_id`
+  is unchanged. The `CALL_API_ENDPOINT` event is replaced by `API_STATS`, so dashboards using it need updating.
+
 - feat: **new `s3-compatible` catalog storage provider** for MinIO, Cloudflare R2, Ceph, Wasabi and other S3 API
   services, with streamed pulls like the AWS provider. Behaviour is chosen by a profile detected from the endpoint
   (or set with `profile=`) and every setting can be overridden in the connection string. The `r2` profile signs

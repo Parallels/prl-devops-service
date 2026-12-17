@@ -121,6 +121,7 @@ func main() {
 }
 
 func cleanup(ctx basecontext.ApiContext, db datainterfaces.DatabaseService) {
+	telemetry.StopApiStatsReporter(ctx)
 	if emitter := eventemitter.Get(); emitter != nil && emitter.IsRunning() {
 		ctx.LogInfof("[Core] Shutting down EventEmitter service")
 		emitter.Shutdown()

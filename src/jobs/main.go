@@ -315,6 +315,7 @@ func (jms *JobManagerService) MarkJobComplete(jobID string, result string) error
 	// Before the pacing sleeps: capacity is owed back as soon as the work is
 	// done, not when the UI has finished showing the last progress line.
 	jms.notifyJobTerminal(jobID, true)
+	jms.trackJobTelemetry(job, true)
 	jms.emitEvent("JOB_UPDATED", job)
 	// Applying a slowdown to allow other messages for this job
 	// to be processed before the "completed" event is emitted,
@@ -350,6 +351,7 @@ func (jms *JobManagerService) MarkJobCompleteWithRecord(jobID string, result str
 	}
 
 	jms.notifyJobTerminal(jobID, true)
+	jms.trackJobTelemetry(job, true)
 	jms.emitEvent("JOB_UPDATED", job)
 	// Applying a slowdown to allow other messages for this job
 	// to be processed before the "completed" event is emitted,
@@ -383,6 +385,7 @@ func (jms *JobManagerService) MarkJobError(jobId string, jobErr error) error {
 	// A failed create is exactly as entitled to its capacity back as a successful
 	// one is — the difference is only in what the host is asked to report.
 	jms.notifyJobTerminal(jobId, false)
+	jms.trackJobTelemetry(job, false)
 	jms.emitEvent("JOB_UPDATED", job)
 	return nil
 }

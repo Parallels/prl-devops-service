@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Parallels/prl-devops-service/config"
+	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,6 +16,13 @@ import (
 
 func TestFromApplicationConfig_UnsetMatchesDefaultByteIdentical(t *testing.T) {
 	resetConfig(t)
+	// This is about the DB_* settings, so keep the developer's machine out of it. A default node resolves
+	// SecretKey from ENCRYPTION_PRIVATE_KEY or, failing that, a generated key file in the data folder; without
+	// this the test reads (or creates) the real key on a developer machine and prints it when it fails.
+	// The key is covered in security/credentialkey and secrets_host_node_test.go.
+	t.Setenv("DATABASE_FOLDER", t.TempDir())
+	t.Setenv(constants.ENCRYPTION_SECURITY_KEY_ENV_VAR, "")
+	t.Setenv(constants.ENCRYPTION_AUTO_KEY_ENV_VAR, "false")
 	cfg, err := FromApplicationConfig()
 	require.NoError(t, err)
 	assert.Equal(t, DefaultDatabaseConfig(), cfg) // D-5: defaults delegated, byte-identical

@@ -101,5 +101,5 @@ func SendHeartbeat() {
 	}
 
 	ctx := basecontext.NewRootBaseContext()
-	TrackEvent(NewTelemetryItem(ctx, HeartbeatEvent, nil, nil))
+	TrackEvent(NewTelemetryItem(ctx, HeartbeatEvent, HostProfileProperties(ctx), nil))
 }

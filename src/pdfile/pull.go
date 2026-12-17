@@ -1,7 +1,6 @@
 package pdfile
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -60,33 +59,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 	ctx.LogInfof("Pulling catalog machine %v", p.pdfile.MachineName)
 
 	manifest := catalog.NewManifestService(ctx)
-	sendTelemetry := false
-	var amplitudeEvent api_models.AmplitudeEvent
-	telemetryItem := telemetry.TelemetryItem{}
-	if body.AmplitudeEvent != "" {
-		decodedBytes, err := base64.StdEncoding.DecodeString(body.AmplitudeEvent)
-		if err == nil {
-			err := json.Unmarshal(decodedBytes, &amplitudeEvent)
-			if err == nil {
-				telemetryItem.Type = amplitudeEvent.EventType
-				if telemetryItem.Type == "" {
-					telemetryItem.Type = "DEVOPS:PULL_MANIFEST"
-				}
-				telemetryItem.Properties = amplitudeEvent.EventProperties
-				telemetryItem.Options = amplitudeEvent.UserProperties
-				telemetryItem.UserID = amplitudeEvent.AppId
-				telemetryItem.DeviceId = amplitudeEvent.DeviceId
-				if amplitudeEvent.Origin != "" {
-					telemetryItem.Properties["origin"] = amplitudeEvent.Origin
-				}
-				sendTelemetry = true
-			} else {
-				ctx.LogErrorf("Error unmarshalling amplitude event", err)
-			}
-		} else {
-			ctx.LogErrorf("Error decoding amplitude event", err)
-		}
-	}
+	telemetryItem, sendTelemetry := telemetry.NewClientEventItem(ctx, body.AmplitudeEvent)
 
 	resultManifest := manifest.Pull(&body)
 	if resultManifest.HasErrors() {
@@ -97,7 +70,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 
 		diag.AddError(errors.New(errorMessage))
 		if sendTelemetry {
-			sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+			sendTelemetryEvent(telemetryItem, diag)
 		}
 		return nil, diag
 	}
@@ -112,7 +85,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 			if err != nil {
 				diag.AddError(err)
 				if sendTelemetry {
-					sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+					sendTelemetryEvent(telemetryItem, diag)
 				}
 				return nil, diag
 			}
@@ -124,7 +97,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 		if provider.ParallelsDesktopService == nil {
 			diag.AddError(errors.New("parallels Desktop service is not available"))
 			if sendTelemetry {
-				sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+				sendTelemetryEvent(telemetryItem, diag)
 			}
 			return nil, diag
 		}
@@ -133,7 +106,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 		if err != nil {
 			diag.AddError(err)
 			if sendTelemetry {
-				sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+				sendTelemetryEvent(telemetryItem, diag)
 			}
 			return nil, diag
 		}
@@ -141,7 +114,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 		if err != nil {
 			diag.AddError(err)
 			if sendTelemetry {
-				sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+				sendTelemetryEvent(telemetryItem, diag)
 			}
 			return nil, diag
 		}
@@ -163,7 +136,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 		if err != nil {
 			diag.AddError(err)
 			if sendTelemetry {
-				sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+				sendTelemetryEvent(telemetryItem, diag)
 			}
 			return nil, diag
 		}
@@ -174,7 +147,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 			if err != nil {
 				diag.AddError(err)
 				if sendTelemetry {
-					sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+					sendTelemetryEvent(telemetryItem, diag)
 				}
 				return nil, diag
 			}
@@ -195,7 +168,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 				if counter > 60 {
 					diag.AddError(errors.New("timeout waiting for machine to start"))
 					if sendTelemetry {
-						sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+						sendTelemetryEvent(telemetryItem, diag)
 					}
 					return nil, diag
 				}
@@ -209,7 +182,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 			if provider.ParallelsDesktopService == nil {
 				diag.AddError(errors.New("parallels Desktop service is not available"))
 				if sendTelemetry {
-					sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+					sendTelemetryEvent(telemetryItem, diag)
 				}
 				return nil, diag
 			}
@@ -222,14 +195,14 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 			if err != nil {
 				diag.AddError(err)
 				if sendTelemetry {
-					sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+					sendTelemetryEvent(telemetryItem, diag)
 				}
 				return nil, diag
 			}
 			if r.ExitCode != 0 {
 				diag.AddError(fmt.Errorf("Error executing command: %v, err: %v"+command, r.Error))
 				if sendTelemetry {
-					sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+					sendTelemetryEvent(telemetryItem, diag)
 				}
 				return nil, diag
 			}
@@ -258,7 +231,7 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 			if err != nil {
 				diag.AddError(err)
 				if sendTelemetry {
-					sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+					sendTelemetryEvent(telemetryItem, diag)
 				}
 				return nil, diag
 			}
@@ -280,45 +253,20 @@ func (p *PDFileService) runPull(ctx basecontext.ApiContext) (interface{}, *diagn
 	if err != nil {
 		diag.AddError(err)
 		if sendTelemetry {
-			sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+			sendTelemetryEvent(telemetryItem, diag)
 		}
 		return nil, diag
 	}
 
 	if sendTelemetry {
-		sendTelemetryEvent(amplitudeEvent, telemetryItem, diag)
+		sendTelemetryEvent(telemetryItem, diag)
 	}
 
 	ctx.EnableLog()
 	return string(out), diag
 }
 
-func sendTelemetryEvent(amplitudeEvent api_models.AmplitudeEvent, telemetryItem telemetry.TelemetryItem, diag *diagnostics.PDFileDiagnostics) {
-	if amplitudeEvent.EventProperties == nil {
-		telemetryItem.Properties["success"] = "true"
-		telemetry.TrackEvent(telemetryItem)
-		telemetry.Get().Flush()
-		return
-	}
-
-	if diag == nil {
-		telemetryItem.Properties["success"] = "true"
-		telemetry.TrackEvent(telemetryItem)
-		telemetry.Get().Flush()
-		return
-	}
-
-	if diag.HasErrors() {
-		if amplitudeEvent.EventProperties != nil {
-			telemetryItem.Properties["success"] = "false"
-			telemetry.TrackEvent(telemetryItem)
-			telemetry.Get().Flush()
-		}
-	} else {
-		if amplitudeEvent.EventProperties != nil {
-			telemetryItem.Properties["success"] = "true"
-			telemetry.TrackEvent(telemetryItem)
-			telemetry.Get().Flush()
-		}
-	}
+func sendTelemetryEvent(telemetryItem telemetry.TelemetryItem, diag *diagnostics.PDFileDiagnostics) {
+	telemetry.TrackClientEvent(telemetryItem, diag == nil || !diag.HasErrors())
+	telemetry.Get().Flush()
 }

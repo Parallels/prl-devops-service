@@ -30,6 +30,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Parallels/prl-devops-service/constants"
 	datainterfaces "github.com/Parallels/prl-devops-service/data/interfaces"
@@ -133,14 +134,22 @@ func TestIntegrationPostgres_PoolCRUDSmoke(t *testing.T) {
 		t.Skip("POSTGRES_TEST_DSN unset — integration suite skipped")
 	}
 	ctx := tplCtxRoot()
+	// A schema of its own, selected through the DSN like testutil.PostgresEngine does. search_path has to be
+	// part of the connection: it is per connection, so a SET on one pooled connection does not reach the others
+	// (and a gorm Raw without Scan runs nothing at all), which used to leave the tables and the smoke rows in
+	// public, where a second run found them.
+	schema := fmt.Sprintf("prl_t425_smoke_%d", time.Now().UnixNano())
+	sep := "?"
+	if strings.Contains(dsn, "?") {
+		sep = "&"
+	}
 	gdb, err := database.NewDatabaseConnection(ctx, database.DatabaseConfig{
-		Type: database.DBTypePostgres, DSN: dsn,
+		Type: database.DBTypePostgres, DSN: dsn + sep + "search_path=" + schema,
 	})
 	require.NoError(t, err)
 	defer database.Close(ctx, gdb) //nolint:errcheck
-	require.NoError(t, gdb.Exec("CREATE SCHEMA IF NOT EXISTS prl_t425_smoke").Error)
-	defer gdb.Exec("DROP SCHEMA IF EXISTS prl_t425_smoke CASCADE") //nolint:errcheck
-	require.NoError(t, gdb.Raw("SET search_path TO prl_t425_smoke").Error)
+	require.NoError(t, gdb.Exec("CREATE SCHEMA IF NOT EXISTS "+schema).Error)
+	defer gdb.Exec("DROP SCHEMA IF EXISTS " + schema + " CASCADE") //nolint:errcheck
 	require.NoError(t, database.RunAutoMigrate(ctx, gdb))
 	svc := database.NewGormDatabase(ctx, gdb)
 	require.NoError(t, svc.Connect(ctx))
@@ -160,15 +169,13 @@ func TestIntegrationPostgres_PoolCRUDSmoke(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			j, err := svc.CreateJob(ctx, models.Job{ID: fmt.Sprintf("pg-smoke-%d", i), Owner: "smoke", State: constants.JobStatePending})
-			if err != nil {
-				if _, gerr := svc.GetJob(ctx, j.ID); gerr != nil {
-					errs <- err
-				}
+			id := fmt.Sprintf("pg-smoke-%d", i)
+			if _, err := svc.CreateJob(ctx, models.Job{ID: id, Owner: "smoke", State: constants.JobStatePending}); err != nil {
+				errs <- fmt.Errorf("create %s: %w", id, err) // CreateJob returns nil on error: never read the result
 				return
 			}
-			if _, err := svc.GetJob(ctx, j.ID); err != nil {
-				errs <- err
+			if _, err := svc.GetJob(ctx, id); err != nil {
+				errs <- fmt.Errorf("get %s: %w", id, err)
 			}
 		}(i)
 	}

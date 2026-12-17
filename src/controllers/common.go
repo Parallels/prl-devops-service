@@ -16,6 +16,7 @@ import (
 	"github.com/Parallels/prl-devops-service/models"
 	"github.com/Parallels/prl-devops-service/serviceprovider"
 	"github.com/Parallels/prl-devops-service/serviceprovider/system"
+	"github.com/Parallels/prl-devops-service/telemetry"
 )
 
 // ReturnDrainingError answers a job-creation failure caused by drain mode
@@ -80,6 +81,7 @@ func GetBaseContext(r *http.Request) *basecontext.BaseContext {
 func Recover(ctx basecontext.ApiContext, r *http.Request, w http.ResponseWriter) {
 	if err := recover(); err != nil {
 		ctx.LogErrorf("Recovered from panic: %v\n%v", err, string(debug.Stack()))
+		telemetry.TrackPanic(ctx, r.Method, telemetry.RouteTemplate(r), err)
 		sysErr := errors.NewWithCodef(http.StatusInternalServerError, "internal server error")
 		sysErr.Stack = make([]errors.StackItem, 0)
 		sysErr.AddStackMessage(string(debug.Stack()))
@@ -89,6 +91,7 @@ func Recover(ctx basecontext.ApiContext, r *http.Request, w http.ResponseWriter)
 
 func ReturnApiError(ctx basecontext.ApiContext, w http.ResponseWriter, err models.ApiErrorResponse) {
 	ctx.LogErrorf("Error: %v", err.Message)
+	telemetry.TagApiError(w, err.Code, err.Message)
 	w.WriteHeader(err.Code)
 
 	_ = json.NewEncoder(w).Encode(err)
@@ -96,6 +99,7 @@ func ReturnApiError(ctx basecontext.ApiContext, w http.ResponseWriter, err model
 
 func ReturnApiErrorWithDiagnostics(ctx basecontext.ApiContext, w http.ResponseWriter, err models.ApiErrorDiagnosticsResponse) {
 	ctx.LogErrorf("Error: %v", err.Message)
+	telemetry.TagApiError(w, err.Code, err.Message)
 	w.WriteHeader(err.Code)
 
 	_ = json.NewEncoder(w).Encode(err)
