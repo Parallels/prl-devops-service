@@ -1,0 +1,38 @@
+{
+  "ID": "0E9C3A55-8E31-4E3A-9D5F-6F4A6C9F0A11",
+  "Hostname": "mac-mini.local",
+  "OS": "macOS 15.3.1",
+  "Version": "26.2.2 (57373)",
+  "Build flags": "release",
+  "Started as service": "yes",
+  "VM home": "/Users/carlos/Parallels",
+  "Memory limit": {
+    "mode": "auto"
+  },
+  "Minimal security level": "regular",
+  "Manage settings for new users": "no",
+  "CEP mechanism": "disabled",
+  "Verbose log": "no",
+  "Log rotation": "default",
+  "External device auto connect": "no",
+  "Web portal domain": "mac-mini.local",
+  "Host ID": "mac-mini.local",
+  "Allow attach screenshots": "yes",
+  "Custom password protection": "disabled",
+  "Preferences are locked": "no",
+  "Disable deleting report archive": "no",
+  "Add serial port output to report": "no",
+  "License": {
+    "state": "valid",
+    "key": "00000-00000-00000-00000-00000",
+    "restricted": "no"
+  },
+  "Hardware Id": "A1B2C3D4E5F60718293A4B5C6D7E8F90",
+  "Signed In": "yes",
+  "Hardware info": {
+    "hdd0": {
+      "name": "Apple SSD",
+      "type": "hdd"
+    }
+  }
+}

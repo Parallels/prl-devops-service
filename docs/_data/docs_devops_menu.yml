@@ -18,6 +18,8 @@
       link: /docs/devops/getting-started/kubernetes/
     - name: Local Testing Stack
       link: /docs/devops/getting-started/local-testing-stack/
+    - name: Testing against prlctl
+      link: /docs/devops/getting-started/prlctl-testing/
 - label: Security
   items:
     - name: Hardening Security

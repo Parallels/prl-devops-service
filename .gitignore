@@ -26,6 +26,7 @@ _site/
 *.log
 commit.msg
 .cache/
+.gotmp/
 .ai/
 .swarm/
 .claude-flow/data/

@@ -60,6 +60,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat: `enabled_modules` in the hardware info now also lists the SQL engine behind `sql_database`, as
   `sql_database_sqlite` or `sql_database_postgres`. Like `sql_database` it is reported, never configured, and is
   absent on the legacy JSON store.
+- test: **the Parallels Desktop command line now has an integration tier of its own.**
+  `make test-prlctl` runs the real service — command construction, JSON decoders, event
+  monitor, cache, IP and debounce workers and all — against a fake `prlctl` and
+  `prlsrvctl` that keep a JSON model of a host and answer from it, so a flag spelled
+  differently, a renamed JSON key or a rephrased sentence fails a test instead of a
+  customer. It covers the VM list fields, the event pipeline end to end, the VM lifecycle
+  and configuration, snapshots and their database mirror, IP resolution, host capacity and
+  the licence. It runs anywhere; a second tier (`make test-prlctl-real`, plus
+  `make capture-prlctl-fixtures`) checks the same assumptions against the real binaries on
+  a Mac, is read-only unless `PRLCTL_INTEGRATION_WRITE=1` names a `devops-it-` VM, and
+  skips itself everywhere else. See [Testing against
+  prlctl](docs/docs/devops/getting-started/prlctl-testing.md). No production code changed.
 - fix: **credentials imported from a legacy `data.json` stayed in clear text until the next restart.** The sweep that
   encrypts clear-text credentials ran when the database connected, before the one-off JSON import, so host
   credentials, reverse proxy TLS keys, catalog manager passwords and catalog provider secrets copied from the old

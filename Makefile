@@ -67,6 +67,56 @@ test-integration:
 	@cd src && POSTGRES_TEST_DSN=$${POSTGRES_TEST_DSN:-postgres://postgres:postgres@127.0.0.1:5432/prl_test?sslmode=disable} \
 	  go test -tags integration -count=1 ./database/...
 
+# ── prlctl integration tiers ────────────────────────────────────────────────
+# Two suites sit behind build tags so that plain `make test` never spawns a
+# hypervisor, real or fake:
+#
+#   prlctl_integration — the service against a fake prlctl. Runs anywhere.
+#   prlctl_real        — the service against the real Parallels Desktop CLI.
+#                        Needs macOS with Parallels installed; see
+#                        docs/docs/devops/getting-started/prlctl-testing.md.
+#
+# GOTMPDIR is pinned inside the tree because the fake CLI is executed as a real
+# binary and /tmp is mounted noexec on some runners.
+GOTMPDIR ?= $(CURDIR)/src/.gotmp
+
+.PHONY: test-prlctl
+test-prlctl:
+	@echo "Running the fake-prlctl integration suite..."
+	@mkdir -p $(GOTMPDIR)
+	@cd src && GOTMPDIR=$(GOTMPDIR) go test -tags prlctl_integration -count=1 -timeout 30m ./integration_test/prlctl/
+
+.PHONY: test-prlctl-race
+test-prlctl-race:
+	@echo "Running the fake-prlctl integration suite with the race detector..."
+	@mkdir -p $(GOTMPDIR)
+	@cd src && GOTMPDIR=$(GOTMPDIR) go test -tags prlctl_integration -count=1 -race -timeout 45m ./integration_test/prlctl/
+
+.PHONY: test-prlctl-v
+test-prlctl-v:
+	@echo "Running the fake-prlctl integration suite verbosely..."
+	@mkdir -p $(GOTMPDIR)
+	@cd src && GOTMPDIR=$(GOTMPDIR) go test -tags prlctl_integration -count=1 -v -timeout 30m ./integration_test/prlctl/
+
+.PHONY: test-prlctl-real
+test-prlctl-real:
+	@echo "Running the real-prlctl suite (needs macOS with Parallels Desktop)..."
+	@mkdir -p $(GOTMPDIR)
+	@cd src && GOTMPDIR=$(GOTMPDIR) go test -tags prlctl_real -count=1 -v -timeout 45m ./integration_test/prlctl/
+
+.PHONY: capture-prlctl-fixtures
+capture-prlctl-fixtures:
+	@echo "Capturing real prlctl output as fixtures (needs macOS with Parallels Desktop)..."
+	@mkdir -p $(GOTMPDIR)
+	@cd src && GOTMPDIR=$(GOTMPDIR) PRLCTL_CAPTURE=1 go test -tags prlctl_real -count=1 -v -run TestCapture -timeout 30m ./integration_test/prlctl/
+
+.PHONY: fake-prlctl-install
+fake-prlctl-install:
+	@echo "Building the standalone fake prlctl into src/.gotmp/fakeprlctl..."
+	@mkdir -p $(GOTMPDIR)
+	@cd src && GOTMPDIR=$(GOTMPDIR) go build -o .gotmp/fakeprlctl ./testsupport/fakeprlctl/cmd/fakeprlctl
+	@echo "Run 'eval $$(src/.gotmp/fakeprlctl)' to point prlctl and prlsrvctl at the fake."
+
 .PHONY: coverage
 coverage:
 	@echo "Running coverage report..."

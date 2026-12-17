@@ -1,0 +1,12 @@
+[
+  {
+    "NAME": "carlos",
+    "MNG_SETTINGS": "full",
+    "DEF_VM_HOME": "/Users/carlos/Parallels"
+  },
+  {
+    "NAME": "shared",
+    "MNG_SETTINGS": "none",
+    "DEF_VM_HOME": "/Users/Shared/Parallels"
+  }
+]

@@ -1,0 +1,236 @@
+{
+  "ID": "1E4B0C1B-9B4F-4A3A-9F2E-6E1E0A0B7C01",
+  "Name": "devops-it-ubuntu",
+  "Description": "Ubuntu 24.04 LTS",
+  "Type": "virtual machine",
+  "State": "running",
+  "OS": "ubuntu",
+  "Template": "no",
+  "Uptime": "01:23:45",
+  "Home path": "/Users/carlos/Parallels/Ubuntu 24.04-1/config.pvs",
+  "Home": "/Users/carlos/Parallels/Ubuntu 24.04-1",
+  "Restore Image": "",
+  "GuestTools": {
+    "state": "ok",
+    "version": "2.0.1-57373"
+  },
+  "Mouse and Keyboard": {
+    "Smart mouse optimized for games": "no",
+    "Sticky mouse": "no",
+    "Smooth scrolling": "yes",
+    "Keyboard optimization mode": "auto"
+  },
+  "USB and Bluetooth": {
+    "Automatic sharing cameras": "ask",
+    "Automatic sharing bluetooth": "ask",
+    "Automatic sharing smart cards": "never",
+    "Automatic sharing gamepads": "never",
+    "Support USB 3.0": "yes"
+  },
+  "Startup and Shutdown": {
+    "Autostart": "no",
+    "Autostart delay": 0,
+    "Autostop": "hide",
+    "Startup view": "normal",
+    "On shutdown": "save",
+    "On window close": "ask",
+    "Pause idle": "no",
+    "Undo disks": "no"
+  },
+  "Optimization": {
+    "Faster virtual machine": "no",
+    "Hypervisor type": "auto",
+    "Adaptive hypervisor": "no",
+    "Disabled Windows logo": "no",
+    "Auto compress virtual disks": "no",
+    "Nested virtualization": "no",
+    "PMU virtualization": "no",
+    "Longer battery life": "no",
+    "Show battery status": "no",
+    "Resource quota": "default"
+  },
+  "Travel mode": {
+    "Enter condition": "never",
+    "Enter threshold": 0,
+    "Quit condition": "never"
+  },
+  "Security": {
+    "Encrypted": "no",
+    "TPM enabled": "no",
+    "TPM type": "",
+    "Custom password protection": "disabled",
+    "Configuration is locked": "no",
+    "Protected": "no",
+    "Archived": "no",
+    "Packed": "no"
+  },
+  "Smart Guard": {
+    "enabled": false
+  },
+  "Modality": {
+    "Opacity (percentage)": 100,
+    "Stay on top": "no",
+    "Show on all spaces ": "no",
+    "Capture mouse clicks": "no"
+  },
+  "Fullscreen": {
+    "Use all displays": "no",
+    "Activate spaces on click": "no",
+    "Optimize for games": "no",
+    "Gamma control": "default",
+    "Scale view mode": "auto"
+  },
+  "Coherence": {
+    "Show Windows systray in Mac menu": "no",
+    "Auto-switch to full screen": "no",
+    "Disable aero": "no",
+    "Hide minimized windows": "no"
+  },
+  "Time Synchronization": {
+    "enabled": true,
+    "Smart mode": "on",
+    "Interval (in seconds)": 3600,
+    "Timezone synchronization disabled": "no"
+  },
+  "Expiration": {
+    "enabled": false
+  },
+  "Boot order": "hdd0 cdrom0",
+  "BIOS type": "efi-arm64",
+  "EFI Secure boot": "on",
+  "Allow select boot device": "no",
+  "External boot device": "",
+  "SMBIOS settings": {
+    "BIOS Version": "1.0.0",
+    "System serial number": "C02XV1F9JG5H",
+    "Board Manufacturer": "Parallels International GmbH"
+  },
+  "Hardware": {
+    "cpu": {
+      "cpus": 4,
+      "auto": "false",
+      "VT-x": true,
+      "hotplug": false,
+      "accl": "auto",
+      "mode": "auto",
+      "type": "host"
+    },
+    "memory": {
+      "size": "4096Mb",
+      "auto": "false",
+      "hotplug": false
+    },
+    "video": {
+      "adapter-type": "vga",
+      "size": "128Mb",
+      "3d-acceleration": "high",
+      "vertical-sync": "auto",
+      "high-resolution": "on",
+      "high-resolution-in-guest": "off",
+      "native-scaling-in-guest": "off",
+      "automatic-video-memory": "on"
+    },
+    "memory_quota": {
+      "auto": "false"
+    },
+    "usb": {
+      "enabled": true
+    },
+    "hdd0": {
+      "enabled": true,
+      "port": "sata:0",
+      "image": "/Users/carlos/Parallels/Ubuntu 24.04-1/Hard Disk.hdd",
+      "type": "expanded",
+      "size": "50000Mb",
+      "online-compact": "on"
+    },
+    "cdrom0": {
+      "enabled": true,
+      "port": "sata:1",
+      "image": "",
+      "state": "disconnected"
+    },
+    "net0": {
+      "enabled": true,
+      "type": "shared",
+      "mac": "001C428260AA",
+      "card": "e1000"
+    },
+    "sound0": {
+      "enabled": true,
+      "output": "Default",
+      "mixer": "Default"
+    },
+    "serial0": {
+      "enabled": true,
+      "output": "/tmp/devops-it-serial.log"
+    },
+    "tpm": {
+      "enabled": "true",
+      "type": "v2"
+    }
+  },
+  "Host Shared Folders": {
+    "Shares": {
+      "enabled": "true"
+    }
+  },
+  "Host defined sharing": "no",
+  "Shared Profile": {
+    "enabled": false
+  },
+  "Shared Applications": {
+    "enabled": false,
+    "Host-to-guest apps sharing": "no",
+    "Guest-to-host apps sharing": "no",
+    "Show guest apps folder in Dock": "no",
+    "Show guest notifications": "no",
+    "Bounce dock icon when app flashes": "no"
+  },
+  "SmartMount": {
+    "enabled": true,
+    "Removable drives": "ask",
+    "CD/DVD drives": "auto",
+    "Network shares": "never"
+  },
+  "Miscellaneous Sharing": {
+    "Shared clipboard": "readwrite",
+    "Shared cloud": "never"
+  },
+  "Print Management": {
+    "Synchronize with host printers": "no",
+    "Synchronize default printer": "yes",
+    "Show host printer UI": "yes"
+  },
+  "Guest Shared Folders": {
+    "enabled": false,
+    "Automount": "no"
+  },
+  "Advanced": {
+    "VM hostname synchronization": "no",
+    "Public SSH keys synchronization": "no",
+    "Show developer tools": "no",
+    "Swipe from edges": "yes",
+    "Share host location": "no",
+    "Rosetta Linux": "off"
+  },
+  "Network": {
+    "Conditioned": "no",
+    "Inbound": {
+      "Bandwidth": "0",
+      "Packet Loss": "0",
+      "Delay": "0"
+    },
+    "Outbound": {
+      "Bandwidth": "0",
+      "Packet Loss": "0",
+      "Delay": "0"
+    },
+    "ipAddresses": [
+      {
+        "type": "ipv4",
+        "ip": "10.211.55.12"
+      }
+    ]
+  }
+}

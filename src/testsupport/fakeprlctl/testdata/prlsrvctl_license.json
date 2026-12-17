@@ -1,0 +1,15 @@
+{
+  "status": "ACTIVE",
+  "serial": "58-XXXXX-XXXXX-XXXXX-XXXXX",
+  "expiration": "2027-04-01",
+  "main_period_ends_at": "2027-04-01",
+  "grace_period_end": "",
+  "grace_period_ends_at": "",
+  "cpu_total": 16,
+  "max_memory": 68719476736,
+  "edition": "business",
+  "is_trial": "no",
+  "is_volume": "no",
+  "deferred_activation": "no",
+  "uuid": "0E9C3A55-8E31-4E3A-9D5F-6F4A6C9F0A11"
+}
