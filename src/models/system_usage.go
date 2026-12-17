@@ -47,8 +47,8 @@ type SystemUsageResponse struct {
 	// hostname where it does not. It is also the key an operator must use to
 	// give *this* replica an identity of its own through the settings service
 	// (scope "node:<machine_id>"), which is why it is reported next to the
-	// identity rather than left to be guessed. Neither is a secret: the same
-	// value is what telemetry reports as hardware_id.
+	// identity rather than left to be guessed. Neither is a secret. Telemetry
+	// does not send this value; it only sends a hash derived from it.
 	MachineID string `json:"machine_id,omitempty"`
 }
 

@@ -161,6 +161,7 @@ var reloadRegistry = map[string]reloadEntry{
 	constants.ORCHESTRATOR_VM_REFETCH_INTERVAL_SECONDS_ENV_VAR: {tier: TierSoftRestart, validate: positiveIntValue},
 	constants.ENABLED_MODULES_ENV_VAR:                          {tier: TierSoftRestart},
 	constants.AmplitudeApiKeyEnvVar:                            {tier: TierSoftRestart},
+	constants.TelemetryInstallIdEnvVar:                         {tier: TierSoftRestart},
 	constants.PlacementReconcileIntervalEnvVar:                 {tier: TierSoftRestart, validate: positiveIntValue},
 	constants.CatalogLocalHTTPEnabledEnvVar:                    {tier: TierSoftRestart, validate: parseBoolValue},
 	constants.CatalogLocalPathEnvVar:                           {tier: TierSoftRestart},

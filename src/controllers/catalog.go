@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -2112,35 +2111,7 @@ func PullCatalogManifestHandler() restapi.ControllerHandler {
 			return
 		}
 
-		sendTelemetry := false
-		var amplitudeEvent models.AmplitudeEvent
-		telemetryItem := telemetry.TelemetryItem{}
-		if request.AmplitudeEvent != "" {
-			decodedBytes, err := base64.StdEncoding.DecodeString(request.AmplitudeEvent)
-			test := string(decodedBytes)
-			fmt.Println(test)
-			if err == nil {
-				err := json.Unmarshal(decodedBytes, &amplitudeEvent)
-				if err == nil {
-					telemetryItem.Type = amplitudeEvent.EventType
-					if telemetryItem.Type == "" {
-						telemetryItem.Type = "DEVOPS::PULL_MANIFEST"
-					}
-					telemetryItem.Properties = amplitudeEvent.EventProperties
-					telemetryItem.Options = amplitudeEvent.UserProperties
-					telemetryItem.UserID = amplitudeEvent.AppId
-					telemetryItem.DeviceId = amplitudeEvent.DeviceId
-					if amplitudeEvent.Origin != "" {
-						telemetryItem.Properties["origin"] = amplitudeEvent.Origin
-					}
-					sendTelemetry = true
-				} else {
-					ctx.LogErrorf("Error unmarshalling amplitude event", err)
-				}
-			} else {
-				ctx.LogErrorf("Error decoding amplitude event", err)
-			}
-		}
+		telemetryItem, sendTelemetry := telemetry.NewClientEventItem(ctx, request.AmplitudeEvent)
 
 		userContext := ctx.GetUser()
 		if userContext == nil {
@@ -2167,9 +2138,8 @@ func PullCatalogManifestHandler() restapi.ControllerHandler {
 		resultManifest := manifest.PullWithExistingJob(job.ID, &request)
 
 		if resultManifest.HasErrors() {
-			if sendTelemetry && amplitudeEvent.EventProperties != nil {
-				telemetryItem.Properties["success"] = "false"
-				telemetry.TrackEvent(telemetryItem)
+			if sendTelemetry {
+				telemetry.TrackClientEvent(telemetryItem, false)
 			}
 
 			errorMessage := "Error pulling manifest: \n"
@@ -2186,9 +2156,8 @@ func PullCatalogManifestHandler() restapi.ControllerHandler {
 
 		_ = jobManager.MarkJobCompleteWithRecord(job.ID, "Virtual Machine Pulled and Registered", resultManifest.MachineID, resultManifest.MachineName, "virtual_machine", "")
 
-		if sendTelemetry && amplitudeEvent.EventProperties != nil {
-			telemetryItem.Properties["success"] = "true"
-			telemetry.TrackEvent(telemetryItem)
+		if sendTelemetry {
+			telemetry.TrackClientEvent(telemetryItem, true)
 		}
 
 		resultData := mappers.BasePullCatalogManifestResponseToApi(*resultManifest)
