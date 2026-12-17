@@ -134,6 +134,7 @@ func TestFromApplicationConfig_SeamDelegatesToDefault(t *testing.T) {
 	// This is about the DB_* settings. A default-module node would also pick up a generated local credential
 	// key (SecretKey), which is covered where it belongs (security/credentialkey, secrets_host_node_test.go).
 	t.Setenv("ENCRYPTION_AUTO_KEY", "false")
+	t.Setenv("ENCRYPTION_PRIVATE_KEY", "") // nor an explicit key exported on the developer's machine
 
 	// #420 D-4: signature widened to (value, error); the delegation property
 	// stands — unset DB_* keys keep DefaultDatabaseConfig() byte-identically.
