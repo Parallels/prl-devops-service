@@ -17,8 +17,8 @@ const (
 	PlacementReconcileIntervalEnvVar = "PLACEMENT_RECONCILE_INTERVAL_SECONDS"
 
 	// OrchestratorNodeIDEnvVar pins this replica's identity. Unset in orchestrator
-	// mode falls back to this machine's unique id — the same one telemetry reports
-	// as hardware_id — then to the hostname, then to a generated id (helpers.NodeID).
+	// mode falls back to this machine's unique id (the one telemetry hashes into its
+	// device id) — then to the hostname, then to a generated id (helpers.NodeID).
 	OrchestratorNodeIDEnvVar = "ORCHESTRATOR_NODE_ID"
 
 	// VMCPUAdmissionEnabledEnvVar opts a host into the CPU/memory admission gate.

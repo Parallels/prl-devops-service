@@ -20,7 +20,6 @@ type TelemetryItem struct {
 }
 
 const (
-	unknownUser    = "unknown_user"
 	unknownLicense = "unknown_license"
 )
 
@@ -45,20 +44,17 @@ func NewTelemetryItem(ctx basecontext.ApiContext, eventType TelemetryEvent, prop
 		item.Options = make(map[string]interface{})
 	}
 
-	// --- Raw unique ID (machine UUID) ---
-	var rawId string
-	if hid, err := sys.GetUniqueId(ctx); err == nil {
-		rawId = strings.ReplaceAll(hid, "\"", "")
-	} else {
-		rawId = unknownUser
-	}
+	// --- Raw install id: the configured id or the machine id. Used only to
+	// derive hashes below; the raw value is never sent. ---
+	rawId, idSource := resolveInstallIdentity(ctx)
 
-	// --- hardware_id: raw machine UUID (no encoding, not PII) ---
-	item.DeviceId = rawId
-	item.Properties["hardware_id"] = rawId
+	// --- device id: SHA256 of the install id, never the id itself ---
+	item.DeviceId = sha256Hex(rawId)
 
 	// --- Default properties ---
 	item.Properties["os"] = sys.GetOperatingSystem()
+	item.Properties["install_id_source"] = idSource
+	item.Properties["instance_id"] = InstanceId()
 	if arch, err := sys.GetArchitecture(ctx); err == nil {
 		item.Properties["architecture"] = arch
 	}
@@ -76,7 +72,7 @@ func NewTelemetryItem(ctx basecontext.ApiContext, eventType TelemetryEvent, prop
 		}
 	}
 
-	// --- user_id: SHA256("<sha256(raw_id)>@<hardware_id>") ---
+	// --- user_id: SHA256("<sha256(raw_id)>@<raw_id>") ---
 	uidHash := sha256Hex(rawId)
 	userInput := fmt.Sprintf("%s@%s", uidHash, rawId)
 	hash := crypto.SHA256.New()
@@ -88,14 +84,13 @@ func NewTelemetryItem(ctx basecontext.ApiContext, eventType TelemetryEvent, prop
 		item.Properties["user_id"] = hashedUserId
 	}
 
-	// --- Parallels Desktop license properties (raw, not PII) ---
+	// --- Parallels Desktop license properties (serial hashed, no license UUID) ---
 	provider := serviceprovider.Get()
 	if provider != nil && provider.ParallelsDesktopService != nil && provider.ParallelsDesktopService.Installed() {
 		if license, err := provider.ParallelsDesktopService.GetCachedLicense(); err == nil && license != nil {
 			hashedLicenseSerial := sha256Hex(license.Serial)
 			item.Properties["pd_edition"] = license.Edition
 			item.Properties["pd_serial"] = hashedLicenseSerial
-			item.Properties["pd_uuid"] = license.UUID
 			item.Properties["pd_is_trial"] = license.IsTrial
 		}
 	}

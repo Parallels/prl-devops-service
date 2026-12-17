@@ -4,14 +4,13 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"time"
 
-	"github.com/Parallels/prl-devops-service/basecontext"
 	"github.com/Parallels/prl-devops-service/common"
 	"github.com/Parallels/prl-devops-service/constants"
 	"github.com/Parallels/prl-devops-service/telemetry"
 
 	"github.com/google/uuid"
-	"github.com/gorilla/mux"
 )
 
 func RequestIdMiddlewareAdapter() Adapter {
@@ -50,34 +49,21 @@ func LoggerMiddlewareAdapter(logHealthCheck bool) Adapter {
 				rMatchSubscribe := regexp.MustCompile(`/ws/subscribe$`)
 
 				if !isRequestFromOrchestratorRefresh(r) && !isIgnoreLogHeaderPresent(r) && !rMatchLogin.MatchString(r.URL.Path) && !rMatchSubscribe.MatchString(r.URL.Path) {
-					ctx := basecontext.NewRootBaseContext()
-					sourceId := r.Header.Get("X-SOURCE-ID")
-					properties := make(map[string]interface{})
-					if sourceId != "" {
-						properties["sourceId"] = sourceId
-					}
-					properties["method"] = r.Method
-					properties["path"] = telemetryRoutePath(r)
-					telemetry.TrackEvent(telemetry.NewTelemetryItem(ctx, telemetry.EventApiLog, properties, nil))
+					// Aggregated anonymously: route template, status, error
+					// class/kind and latency only. See telemetry/api_stats.go.
+					recorder := telemetry.NewResponseRecorder(w)
+					start := time.Now()
+					defer func() {
+						status, class, kind := recorder.Result()
+						telemetry.RecordApiCall(r.Method, telemetry.RouteTemplate(r), status, class, kind, time.Since(start))
+					}()
+					w = recorder
 				}
 			}
 
 			next.ServeHTTP(w, r)
 		})
 	}
-}
-
-// telemetryRoutePath returns the route template that matched the request
-// (e.g. /api/v1/orchestrator/machines/{id}/status) so telemetry can be
-// aggregated per endpoint instead of per resource id. It falls back to the
-// raw path when no route template is available.
-func telemetryRoutePath(r *http.Request) string {
-	if route := mux.CurrentRoute(r); route != nil {
-		if tpl, err := route.GetPathTemplate(); err == nil && tpl != "" {
-			return tpl
-		}
-	}
-	return r.URL.Path
 }
 
 func isRequestFromOrchestratorRefresh(r *http.Request) bool {

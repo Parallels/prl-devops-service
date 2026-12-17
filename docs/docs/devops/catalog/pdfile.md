@@ -211,7 +211,7 @@ prldevops run example.import-vm.pdfile
 | CLONE | {name} | Clone the pulled VM locally into a new name. | pull (optional) | `CLONE ubuntu-ci-runner-copy` |
 | CLONE_TO | {name} | Alternative to CLONE, specifies the target name for the clone operation. | pull (optional) | `CLONE_TO ubuntu-ci-runner-new` |
 | CLONE_ID |
-| CLIENT | {base64} | Base64 telemetry payload forwarded with the pull. | pull (optional) | `CLIENT eyJldmVudCI6...` |
+| CLIENT | {base64} | Base64 telemetry event sent for the client with the pull. Only a UUID client id and an `origin` label are used; see the [Telemetry]({{ site.url }}{{ site.baseurl }}/docs/devops/telemetry/overview/) page. | pull (optional) | `CLIENT eyJldmVudCI6...` |
 | MINIMUM_REQUIREMENT | {metric value} | Minimum CPU, memory, or disk requirements saved with the manifest. | push (optional) | `MINIMUM_REQUIREMENT CPU 4` |
 | COMPRESS_PACK | {boolean} | Compresses the upload into a `.pdpack`. | push (optional) | `COMPRESS_PACK true` |
 | COMPRESS_PACK_LEVEL | {level} | Compression level (`best_speed`, `balanced`, `best_compression`, `default`, `no_compression`). | push (optional) | `COMPRESS_PACK_LEVEL best_compression` |

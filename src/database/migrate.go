@@ -31,6 +31,8 @@ func AllGormModels() []interface{} {
 		// Placement domain (pending capacity reservations + durable host job
 		// links) — model list additions ride the domain that owns them.
 		&models.ResourceReservation{}, &models.PlacementGuard{}, &models.JobLink{},
+		// Telemetry domain (the anonymous install id shared by all replicas).
+		&models.TelemetryIdentity{},
 	}
 }
 

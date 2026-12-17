@@ -53,6 +53,7 @@ func processApi(ctx basecontext.ApiContext, cmd string) {
 	// Send heartbeat as soon as the service is fully initialized
 	ctx.LogInfof("[Core] Sending initial heartbeat")
 	telemetry.SendHeartbeat()
+	telemetry.StartApiStatsReporter(ctx)
 	if cfg.EncryptionPrivateKey() == "" {
 		common.Logger.Warn("No security key found, database will be unencrypted")
 	}

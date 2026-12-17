@@ -170,6 +170,12 @@ func (s *CatalogManifestService) Pull(r *models.PullCatalogManifestRequest) *mod
 	provider := models.CatalogManifestProvider{}
 	cfg := config.Get()
 
+	pullStart := time.Now()
+	cacheHit := false
+	defer func() {
+		s.trackPullTelemetry(r, response, manifest, &provider, pullStart, cfg.IsCatalogCachingEnable(), cacheHit)
+	}()
+
 	if err := provider.Parse(r.Connection); err != nil {
 		response.AddError(err)
 		return response
@@ -398,7 +404,7 @@ func (s *CatalogManifestService) Pull(r *models.PullCatalogManifestRequest) *mod
 			// starting the cache service, the job tracking will now be coordinated by the cache service
 			// this means all download/extract/copy from cache will be handled by the cache service
 			// and the job tracking will be updated accordingly
-			if err := s.pullFromCache(r, manifest, rs); err != nil {
+			if err := s.pullFromCache(r, manifest, rs, &cacheHit); err != nil {
 				response.AddError(err)
 				break
 			}
@@ -647,7 +653,7 @@ func (s *CatalogManifestService) createDestinationFolder(r *models.PullCatalogMa
 	return nil
 }
 
-func (s *CatalogManifestService) pullFromCache(r *models.PullCatalogManifestRequest, manifest *models.VirtualMachineCatalogManifest, rss interfaces.RemoteStorageService) error {
+func (s *CatalogManifestService) pullFromCache(r *models.PullCatalogManifestRequest, manifest *models.VirtualMachineCatalogManifest, rss interfaces.RemoteStorageService, cacheHit *bool) error {
 	cacheService, err := cacheservice.NewCacheService(s.ctx)
 	if err != nil {
 		s.ns.FailStepf(r.JobId, constants.ActionPullCheckCacheStage, "Error creating cache service: %v", err)
@@ -657,6 +663,9 @@ func (s *CatalogManifestService) pullFromCache(r *models.PullCatalogManifestRequ
 	// Creating the cache request for the service
 	cacheRequest := cacheservice.NewCacheRequest(s.ctx, manifest, rss, r.JobId)
 	cacheService.WithRequest(cacheRequest)
+
+	// Recorded before Cache() runs: a miss downloads the pack, a hit does not.
+	*cacheHit = cacheService.IsCached()
 
 	// Caching the service if it is not cached, this is were we will be pulling the manifest pack
 	if !cacheService.IsCached() {

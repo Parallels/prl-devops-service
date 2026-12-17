@@ -841,8 +841,11 @@ func CloneVirtualMachineHandler() restapi.ControllerHandler {
 		}
 		defer releaseCapacity()
 
-		if err := svc.CloneVm(ctx, id, strings.TrimSpace(request.CloneName), strings.TrimSpace(request.DestinationPath)); err != nil {
-			ReturnApiError(ctx, w, models.NewFromError(err))
+		cloneStart := time.Now()
+		cloneErr := svc.CloneVm(ctx, id, strings.TrimSpace(request.CloneName), strings.TrimSpace(request.DestinationPath))
+		trackCloneTelemetry(ctx, svc, id, strings.TrimSpace(request.DestinationPath), cloneStart, cloneErr)
+		if cloneErr != nil {
+			ReturnApiError(ctx, w, models.NewFromError(cloneErr))
 			return
 		}
 		result := models.VirtualMachineCloneCommandResponse{}
@@ -1872,7 +1875,9 @@ func createPackerTemplate(ctx basecontext.ApiContext, request models.CreateVirtu
 	}
 	defer releaseCapacity()
 
+	createStart := time.Now()
 	vm, err := parallelsDesktopService.CreateVm(ctx, *template, request.PackerTemplate.DesiredState)
+	trackTemplateCreateTelemetry(ctx, vm, createStart, err)
 	if err != nil {
 		return nil, err
 	}

@@ -52,6 +52,10 @@
   items:
     - name: Overview
       link: /docs/devops/settings/overview/
+- label: Telemetry
+  items:
+    - name: Overview
+      link: /docs/devops/telemetry/overview/
 - label: Reverse Proxy
   hidden: true
   items:

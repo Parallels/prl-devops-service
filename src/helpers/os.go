@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/briandowns/spinner"
@@ -28,6 +29,49 @@ type Command struct {
 }
 
 const ExecutionTimeout = 3 * time.Minute
+
+// CommandObservation describes one finished command execution. It contains the
+// full command, so observers must only forward anonymous, fixed-vocabulary
+// fields (see telemetry.ObserveCommand).
+type CommandObservation struct {
+	Command  Command
+	Duration time.Duration
+	ExitCode int
+	TimedOut bool
+	Err      error
+}
+
+var commandObserver atomic.Pointer[func(CommandObservation)]
+
+// SetCommandObserver registers a callback invoked after every command run by
+// ExecuteWithNoOutput and ExecuteWithOutput. Pass nil to clear it. It exists so
+// callers such as telemetry can observe executions without helpers importing
+// them (which would be an import cycle).
+func SetCommandObserver(fn func(CommandObservation)) {
+	if fn == nil {
+		commandObserver.Store(nil)
+		return
+	}
+	commandObserver.Store(&fn)
+}
+
+func observeCommand(command Command, start time.Time, execCtx context.Context, cmd *exec.Cmd, err error) {
+	fn := commandObserver.Load()
+	if fn == nil {
+		return
+	}
+	exitCode := -1
+	if cmd != nil && cmd.ProcessState != nil {
+		exitCode = cmd.ProcessState.ExitCode()
+	}
+	(*fn)(CommandObservation{
+		Command:  command,
+		Duration: time.Since(start),
+		ExitCode: exitCode,
+		TimedOut: execCtx != nil && execCtx.Err() == context.DeadlineExceeded,
+		Err:      err,
+	})
+}
 
 func (c *Command) String() string {
 	return fmt.Sprintf("%s %s", c.Command, strings.Join(c.Args, " "))
@@ -122,7 +166,10 @@ func ExecuteWithNoOutput(ctx context.Context, command Command, timeout time.Dura
 	cmd.Stderr = &stderr
 	cmd.Stdin = &stdIn
 
-	if err := cmd.Run(); err != nil {
+	start := time.Now()
+	runErr := cmd.Run()
+	observeCommand(command, start, executionContext, cmd, runErr)
+	if err := runErr; err != nil {
 		if stderr.String() != "" {
 			return stdOut.String(), fmt.Errorf("%v, err: %v", stderr.String(), err.Error())
 		} else {
@@ -159,7 +206,10 @@ func ExecuteWithOutput(ctx context.Context, command Command, timeout time.Durati
 	cmd.Stderr = &stdErr
 	cmd.Stdin = &stdIn
 
-	if err := cmd.Run(); err != nil {
+	start := time.Now()
+	runErr := cmd.Run()
+	observeCommand(command, start, executionContext, cmd, runErr)
+	if err := runErr; err != nil {
 		if stdErr.String() != "" {
 			stderr = strings.TrimSuffix(stdErr.String(), "\n")
 			stdout = strings.TrimSuffix(stdOut.String(), "\n")
