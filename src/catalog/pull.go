@@ -311,9 +311,14 @@ func (s *CatalogManifestService) Pull(r *models.PullCatalogManifestRequest) *mod
 
 	s.ns.NotifyJobMessage(r.JobId, "Finding the remote storage provider for %s", r.MachineName)
 
+	// Why each provider declined, so the final error can say more than "none matched".
+	// Uses only provider names and error text; Check errors never carry the connection.
+	var rejections []string
+
 	for _, rs := range s.remoteServices {
 		check, checkErr := rs.Check(s.ctx, manifest.Provider.String())
 		if checkErr != nil {
+			rejections = append(rejections, fmt.Sprintf("%s: %v", rs.Name(), checkErr))
 			// Log and keep going. One provider refusing to parse a connection
 			// string is not the caller's failure — the loop's question is whether
 			// any provider will take this manifest, and breaking here turned a
@@ -325,6 +330,7 @@ func (s *CatalogManifestService) Pull(r *models.PullCatalogManifestRequest) *mod
 		}
 
 		if !check {
+			rejections = append(rejections, fmt.Sprintf("%s: connection not recognised", rs.Name()))
 			continue
 		}
 
@@ -439,7 +445,13 @@ func (s *CatalogManifestService) Pull(r *models.PullCatalogManifestRequest) *mod
 	}
 
 	if !foundProvider {
-		response.AddError(errors.New("No remote service was able to pull the manifest"))
+		detail := fmt.Sprintf("No remote service was able to pull the manifest (provider type %q; registered providers: %d", manifest.Provider.Type, len(s.remoteServices))
+		if len(rejections) > 0 {
+			detail += "; " + strings.Join(rejections, "; ")
+		}
+		detail += ")"
+		s.ns.NotifyJobMessage(r.JobId, "%s", detail)
+		response.AddError(errors.New(detail))
 	}
 
 	if response.HasErrors() {
