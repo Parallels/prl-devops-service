@@ -93,7 +93,7 @@ jobs:
 
       - name: Add Coverage PR Comment
         if: false
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           recreate: true
           path: code-coverage-results.md
